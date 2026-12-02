@@ -64,25 +64,25 @@ fn sometimes_a_spider_spins_a_round_web_anywhere_within_reach_instead_of_in_a_co
     assert!(spots.len() > orbs.len() / 2, "정가운데만이 아니라 여기저기");
 }
 
-/// 🕸️ 한 화면에 둥근 거미집이 이미 3개면 더 안 침 (구석 거미집은 그대로)
+/// 🕸️ 한 화면에 둥근 거미집이 이미 MAX_ORBS(2)개면 더 안 침 (구석 거미집은 그대로)
 #[test]
-fn with_three_round_webs_on_the_screen_it_spins_only_corner_webs() {
+fn with_two_round_webs_on_the_screen_it_spins_only_corner_webs() {
     let w = world(vec![]);
-    let three = [orb_spot(1, 300.0, 300.0, 150.0), orb_spot(2, 900.0, 300.0, 150.0), orb_spot(3, 1500.0, 300.0, 150.0)];
-    let two = &three[..2];
-    let (mut with_three, mut with_two) = (0, 0);
+    let full = [orb_spot(1, 300.0, 300.0, 150.0), orb_spot(2, 1500.0, 300.0, 150.0)];
+    let one = &full[..1];
+    let (mut with_full, mut with_one) = (0, 0);
     for seed in 0..200 {
         let mut p = calm_spider(900.0, seed, &w);
-        p.set_webs(&three);
+        p.set_webs(&full);
         assert!(p.start_web_spin(&w));
-        with_three += usize::from(spinning(&p).unwrap().corner == Corner::Center);
+        with_full += usize::from(spinning(&p).unwrap().corner == Corner::Center);
         let mut p = calm_spider(900.0, seed, &w);
-        p.set_webs(two);
+        p.set_webs(one);
         assert!(p.start_web_spin(&w));
-        with_two += usize::from(spinning(&p).unwrap().corner == Corner::Center);
+        with_one += usize::from(spinning(&p).unwrap().corner == Corner::Center);
     }
-    assert_eq!(with_three, 0);
-    assert!(with_two > 10, "{with_two}");
+    assert_eq!(with_full, 0);
+    assert!(with_one > 10, "{with_one}");
 }
 
 /// 🕸️ 큰 창 앞이면 둥근 거미집이 그 창 위에 (창 안에 다 들고 앞 창에 안 가려짐) — 창을 따라가게 창 id를 붙임

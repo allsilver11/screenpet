@@ -26,7 +26,7 @@ const RIDE_HANG: f64 = 0.3;
 /// 🕸️🎣 쉬는 다른 동물이 있을 때 1초마다 낚아채기를 할 몫
 pub const SNATCH_RATE: f64 = 1.0 / 30.0;
 /// 🕸️🎣 한 번 낚아채고 다시 하기까지 (초)
-pub const SNATCH_CALM: (f64, f64) = (180.0, 360.0);
+pub const SNATCH_CALM: (f64, f64) = (360.0, 720.0);
 /// 🕸️🎣 앱을 켜고 처음 낚아채기까지 (초)
 pub const SNATCH_FIRST_SECS: f64 = 90.0;
 /// 🕸️🎣 거미집까지 날아가는 시간 (초)

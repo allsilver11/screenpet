@@ -142,9 +142,9 @@ fn web_sizes_vary_from_small_to_big_whatever_the_body_size_and_fit_their_window(
     }
 }
 
-/// 손님일 때만 자주 — 집에서는 가끔 (쿨다운도 김)
+/// 손님일 때가 더 자주 — 집에서는 드물게 (쿨다운도 김). 손님은 몇 분 놀다 떠나니 10분만 잼
 #[test]
-fn a_visiting_spider_spins_webs_here_and_there_much_more_often_than_at_home() {
+fn a_visiting_spider_spins_webs_more_often_than_at_home() {
     let w = world(vec![]);
     let count = |guest: bool| {
         let mut n = 0;
@@ -158,7 +158,7 @@ fn a_visiting_spider_spins_webs_here_and_there_much_more_often_than_at_home() {
             if guest {
                 p.set_guest(Side::Left, 1e9);
             }
-            for _ in 0..(60 * 240) {
+            for _ in 0..(60 * 600) {
                 p.update(DT, &w);
                 n += usize::from(p.take_web().is_some());
             }
@@ -166,10 +166,10 @@ fn a_visiting_spider_spins_webs_here_and_there_much_more_often_than_at_home() {
         n
     };
     let (home, guest) = (count(false), count(true));
-    assert!(guest >= 24 && guest > 2 * home.max(1), "home {home}, guest {guest}");
+    assert!(guest >= 6 && guest > home, "home {home}, guest {guest}");
 }
 
-/// 집에서도 거미인간 티가 나게 — 10분이면 거미집 몇 번, 그네 여러 번 (걷기만 하지 않음)
+/// 집에서도 거미인간 티가 나게 — 10분이면 그네 여러 번 (걷기만 하지 않음). 거미집은 한두 번만 (화면이 거미집 투성이가 되지 않게)
 #[test]
 fn at_home_it_spins_webs_and_swings_often_enough_to_look_like_a_spider_hero() {
     let w = world(vec![WindowInfo { id: 7, rect: Rect::new(500.0, 300.0, 1400.0, 800.0) }]);
@@ -186,7 +186,7 @@ fn at_home_it_spins_webs_and_swings_often_enough_to_look_like_a_spider_hero() {
             was_swinging = swinging;
         }
     }
-    assert!(webs >= 4 * 4 && swings >= 4 * 5, "webs {webs}, swings {swings} (4마리 × 10분)");
+    assert!(webs >= 4 && webs <= 4 * 3 && swings >= 4 * 5, "webs {webs}, swings {swings} (4마리 × 10분)");
 }
 
 #[test]
@@ -1024,3 +1024,15 @@ fn snatching_a_dragged_giant_ends_it_with_a_hmph() {
         assert!(p.take_juggle().is_none());
     }
 }
+
+/// 🕸️ 거미집 (구석·둥근)은 드물게: 집에선 평균 5분 넘게, 손님이어도 1분 반 넘게 쉬었다 침 — 화면에 쌓이는 수도 적게
+#[test]
+fn corner_and_orb_webs_are_rare() {
+    let gap = |rate: f64, calm: (f64, f64)| 1.0 / rate + 0.5 * (calm.0 + calm.1);
+    assert!(gap(web::WEB_RATE_HOME, web::WEB_CALM_HOME) >= 300.0, "집: 평균 5분 넘게");
+    assert!(gap(web::WEB_RATE_GUEST, web::WEB_CALM_GUEST) >= 90.0, "손님: 평균 1분 반 넘게");
+    assert!(web::WEB_CALM_HOME.0 >= 180.0 && web::WEB_CALM_GUEST.0 >= 45.0, "막 친 뒤 한참은 안 침");
+    assert!(web::MAX_WEBS <= 6 && web::MAX_ORBS <= 2, "한 화면에 거미집은 몇 개만");
+    assert!(super::webpal_moves::SNATCH_CALM.0 >= 360.0, "구석 거미집으로 낚아채기도 드물게");
+}
+

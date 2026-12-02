@@ -129,7 +129,7 @@ def test_listens_only_to_its_five_events_and_idles_until_one_arrives(run):
 
 
 def test_webs_are_capped_and_checked(run):
-    assert run["capped"] == 12 and run["filtered"] == 1
+    assert run["capped"] == 6 and run["filtered"] == 1  # MAX_WEBS
 
 
 def test_frames_only_while_growing_fading_or_with_a_line(run):
@@ -171,7 +171,7 @@ def test_every_web_has_its_own_irregular_shape_inside_its_radius(run):
 
 
 def test_round_webs_are_accepted_with_their_own_irregular_shape(run):
-    assert run["orb_alive"] == 8, "center도 받아들임"
+    assert run["orb_alive"] == 6, "center도 받아들임 (8개 보내면 MAX_WEBS까지만)"
     orbs = run["orbs"]
     assert orbs == run["orbs_again"], "같은 거미집은 늘 같은 모양 (id로 정함)"
     assert all(7 <= n <= 9 and 3 <= m <= 5 and 0.7 < far <= 1.0 + 1e-9 for n, m, far, _, _, _ in orbs), orbs

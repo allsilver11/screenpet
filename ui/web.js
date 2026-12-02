@@ -17,7 +17,7 @@ const WEB_LIFE = 480;
 const WEB_LIFE_RANGE = [5, 3600];
 const WEB_FADE = 4;
 const WEB_DROP = 0.8;
-const MAX_WEBS = 12;
+const MAX_WEBS = 6;
 // 받아들이는 짜는 시간 (초)·줄 횟수
 const WEB_BUILD_MAX = 30;
 const WEB_SHOTS_MAX = 12;
