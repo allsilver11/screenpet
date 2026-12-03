@@ -14,7 +14,7 @@ def test_top_level_order():
     names = [sep or name for sep, name in items]
     # 펫 하위 메뉴는 게임 루프가 danni·구분선 다음(PETS_POSITION)에 펫마다 끼움 — 그 아래 펫 추가·밥·하우스
     # 나무는 docs/superpowers/specs/2026-11-26-tray-menu.md — 🏡 집에 와(놀러 갔을 때)는 하우스 아래, 🎮 조작은 숨기기 위에 게임 루프가 끼움
-    assert names == ["easter_egg", "separator", "add_menu", "separator", "feed", "house", "split_house", "toggle", "focus", "separator", "play", "separator", "settings", "info", "separator", "refresh", "restart", "quit"]
+    assert names == ["easter_egg", "separator", "add_menu", "separator", "feed", "house", "split_house", "toggle", "focus", "separator", "broom", "play", "separator", "settings", "info", "separator", "refresh", "restart", "quit"]
     assert "const PETS_POSITION: usize = 2;" in TRAY and "menu.menu.insert(&m.sub, PETS_POSITION + i)" in TRAY
     # 📮 건의함은 누구나, 건의하기 바로 밑 (개발자 컴퓨터에서는 개발자 건의함을 연다) — ℹ️ 도움말·건의 ▸ 안
     assert 'Submenu::with_items(app, "ℹ️ 도움말·건의", true, &[&help, &whats_new, &feedback, &board])' in TRAY
@@ -33,8 +33,10 @@ def test_submenus_hold_what_was_decided():
     assert "PICK_PREFIX" not in TRAY and "고른 펫:" not in TRAY and "pick_menu" not in TRAY
     # 🟦 스타일(동글/픽셀)과 🎁 선물 도감은 v0.7.0에 빠짐
     assert '"스타일"' not in TRAY and "style_pixel" not in TRAY and "gift" not in TRAY.lower() and "선물" not in TRAY
-    assert 'Submenu::with_items(app, "🎮 놀기", true, &[&broom, &objects_menu, &vehicles_menu, &dodge, &timeline])' in TRAY
-    assert "play.append(&PredefinedMenuItem::separator(app)?)?;" in TRAY and "const PLAY_FIXED: usize = 5;" in TRAY
+    # 🧹 빗자루는 거미줄 치우느라 자주 써서 최상위 메뉴 (🎮 놀기 ▸ 바로 위)
+    assert 'Submenu::with_items(app, "🎮 놀기", true, &[&objects_menu, &vehicles_menu, &dodge, &timeline])' in TRAY
+    assert "menu.append(&broom)?;\n    menu.append(&play)?;" in TRAY
+    assert "play.append(&PredefinedMenuItem::separator(app)?)?;" in TRAY and "const PLAY_FIXED: usize = 4;" in TRAY
     assert 'Submenu::with_items(app, "⚙️ 설정", true, &[&weather, &weather_kind, &places_menu, &s1, &poop, &cursor_play, &typing_cheer, &lumos_light, &s2, &sizes, &opacity, &s3, &autostart, &pet_stats])' in TRAY
     assert "const TYPING_PERMISSION_POSITION: usize = 7;" in TRAY
     assert 'Submenu::with_items(app, "🎲 사다리타기", true, &[&new_game, &last, &invites])' in TRAY

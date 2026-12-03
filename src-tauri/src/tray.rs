@@ -123,8 +123,8 @@ const TYPING_PERMISSION_LABEL: &str = "⌨️ 타자 응원 — Mac 권한 켜�
 const INPUT_MONITORING_URL: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent";
 /// ⚙️ 설정 안에서 그 항목이 들어가는 자리 (날씨 효과, 날씨 종류, 날씨 지역, 구분선, 똥, 커서 장난, 타자 응원 다음)
 const TYPING_PERMISSION_POSITION: usize = 7;
-/// 🎮 놀기 ▸ 의 혼자 놀기 항목 수 (빗자루, 쓰레기 꺼내기, 탈것 꺼내기, 똥피하기, 최근 한 시간) — 그 아래는 친구 묶음 (fill_friends가 다시 채움)
-const PLAY_FIXED: usize = 5;
+/// 🎮 놀기 ▸ 의 혼자 놀기 항목 수 (쓰레기 꺼내기, 탈것 꺼내기, 똥피하기, 최근 한 시간 — 🧹 빗자루는 최상위) — 그 아래는 친구 묶음 (fill_friends가 다시 채움)
+const PLAY_FIXED: usize = 4;
 /// 🙈 숨기기 항목 id (🎮 조작은 이 항목 바로 위에 끼어듦)
 const TOGGLE_ID: &str = "toggle";
 /// 권한 창을 띄우기 전에 펫이 먼저 하는 말 (한 줄로 짧게)
@@ -1216,7 +1216,7 @@ pub fn build(app: &AppHandle, pets: &[PetEntry], favorite: &FavoriteFood, housed
     // 🚗 탈것 꺼내기 ▸ (vehicles.rs)
     let vehicles_menu = crate::vehicles::build_menu(app)?;
     // 🎮 놀기 ▸ = 혼자 놀기 (PLAY_FIXED개) + 친구 묶음 (게임 루프가 네트워크를 시작한 뒤 fill_friends가 채움). 🎮 조작은 맨 위 (sync_control)
-    let play = Submenu::with_items(app, "🎮 놀기", true, &[&broom, &objects_menu, &vehicles_menu, &dodge, &timeline])?;
+    let play = Submenu::with_items(app, "🎮 놀기", true, &[&objects_menu, &vehicles_menu, &dodge, &timeline])?;
     play.append(&PredefinedMenuItem::separator(app)?)?;
     play.append(&MenuItem::new(app, "👫 친구를 찾는 중…", false, None::<&str>)?)?;
     let friends = play.clone();
@@ -1251,6 +1251,8 @@ pub fn build(app: &AppHandle, pets: &[PetEntry], favorite: &FavoriteFood, housed
     menu.append(&toggle)?;
     menu.append(&focus)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
+    // 🧹 빗자루는 거미줄 치우느라 자주 써서 놀기 ▸ 밖 최상위에
+    menu.append(&broom)?;
     menu.append(&play)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&settings)?;
