@@ -52,6 +52,9 @@ pub struct Config {
     /// 하우스를 끌어다 놓은 자리. 없으면 (또는 그 모니터가 없어졌으면) 주 모니터 오른쪽 아래 구석
     #[serde(default, deserialize_with = "lenient_house_spot")]
     pub house_spot: Option<HouseSpot>,
+    /// 🏘️ 펫마다 집 (house_groups.rs — 사는 펫들·자리). 없으면 나온 펫마다 한 채씩, 첫 집은 house_spot 자리
+    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::house_groups::lenient_houses")]
+    pub houses: Vec<crate::house_groups::HouseEntry>,
     /// 먹이 주는 방법 (직접 주기 / 자동 주기). 모르는 값이면 직접 주기
     #[serde(default, deserialize_with = "lenient")]
     pub feed_mode: FeedMode,

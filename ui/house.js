@@ -1,4 +1,6 @@
 // 하우스 창: 집 그림 + 문간에 앉은 동물 + 말풍선·음식 고르기 (common.js를 먼저 읽음).
+// 🏘️ 나온 펫마다 집 창이 하나씩 (house, house-1, house-2). 같이 사는 집이면 집 그림은 첫 펫(house-state.kind·home_stage)의 것이고
+// 문간엔 안에 있는 펫이 백엔드가 정한 차례대로 앉음 (house-state.pet이 바뀌면 앉은 모습부터).
 // 동물이 집 안에 있는 동안(house-state.housed) 문간 애니메이션은 여기서 정함:
 // 대개 sit_front, 가끔(20–40초마다) 10–20초 sleep, 집을 누르면 2초 wave.
 // 먹기·성장 축하·갸웃·하트는 백엔드(pet-render)가 정한 대로 보임. 집 안에서 자라면 집이 작게 폴짝 뜀 (말풍선 "I grew up!!"은 백엔드 pet-say,
@@ -40,7 +42,7 @@ const SILL_HIDE = 6;
 // 지금 그림 이름 (house_<stage> | haunted_<stage> | xmas_<stage> | castle_<stage> | shack_<stage>)과 그 문 사각형 (그림 좌표)
 let art = null;
 let door = { x: 30, y: 60, w: 52, h: 62 };
-let house = { pet: null, stage: "teenager", scale: 1, hungry: false, housed: false };
+let house = { pet: null, stage: "teenager", scale: 1, hungry: false, housed: false, kind: null, home_stage: null };
 let manifest = null;
 let display = 64;
 let backendAnim = "sit_front";
@@ -58,9 +60,14 @@ function rand([lo, hi]) {
   return lo + Math.random() * (hi - lo);
 }
 
+// 집 그림 단계 (집 주인의 단계 — 옛 상태엔 없어서 문간 동물의 단계)
+function homeStage() {
+  return house.home_stage ?? house.stage;
+}
+
 // 지금 단계의 집 크기 배율
 function houseScale() {
-  return HOUSE_SCALE[house.stage] ?? 1;
+  return HOUSE_SCALE[homeStage()] ?? 1;
 }
 
 // 집 종류를 고르는 기준 (src-tauri/src/house.rs house_kind, core manifest house_kind와 같음)
@@ -71,9 +78,10 @@ function houseKind(m) {
   return HOUSE_KINDS.has(m.house) ? m.house : "house";
 }
 
-// 지금 집 종류·단계의 그림 이름
+// 지금 집 종류·단계의 그림 이름 (집 종류는 백엔드가 집 주인으로 정해 보냄 — 없으면 문간 동물의 것)
 function artName(m) {
-  return `${houseKind(m)}_${house.stage}`;
+  const kind = HOUSE_KINDS.has(house.kind) ? house.kind : houseKind(m);
+  return `${kind}_${homeStage()}`;
 }
 
 // 집 그림·앞 레이어·문간을 지금 단계 크기로 놓음 (집은 창 오른쪽 아래에 붙음)
@@ -181,9 +189,9 @@ function sizePet() {
   petEl.style.backgroundSize = `${sheet.img.width * k}px ${sheet.img.height * k}px`;
 }
 
-// 문간 동물 시트를 읽음 (동물·단계·배율이 바뀌었을 때만)
+// 문간 동물 시트를 읽음 (동물·단계·배율·집 그림이 바뀌었을 때만)
 async function loadPet() {
-  const key = `${house.pet}/${house.stage}/${house.scale}`;
+  const key = `${house.pet}/${house.stage}/${house.scale}/${house.kind}/${house.home_stage}`;
   if (!house.pet || key === loadedKey) return;
   const seq = ++loadSeq;
   const { manifest: m, url, img } = await loadPetSheet(house.pet, house.stage);
@@ -233,9 +241,10 @@ function draw(now) {
 
 const listeningState = listen("house-state", (e) => {
   const wasHoused = house.housed;
+  const wasPet = house.pet;
   house = e.payload;
-  if (house.housed && !wasHoused) {
-    // 막 들어왔음 — 앉은 모습부터
+  if (house.housed && (!wasHoused || house.pet !== wasPet)) {
+    // 막 들어왔거나 문간 차례가 바뀌었음 — 앉은 모습부터
     setLocal("sit_front", 0, performance.now());
     nextSleep = performance.now() + rand(SLEEP_EVERY);
   }

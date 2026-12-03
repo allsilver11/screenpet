@@ -14,6 +14,7 @@ pub mod flight;
 pub mod food;
 pub mod geom;
 pub mod hop;
+pub mod house_groups;
 pub mod icon;
 pub mod linked;
 pub mod inside;

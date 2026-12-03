@@ -114,7 +114,7 @@ def test_floating_windows_may_ask_for_the_opacity():
     caps = json.loads((ROOT / "src-tauri" / "capabilities" / "default.json").read_text(encoding="utf-8"))["capabilities"]
     floating = next(c for c in caps if c["identifier"] == "floating-windows")
     assert "allow-app-opacity" in floating["permissions"] and "core:event:allow-listen" in floating["permissions"]
-    for label in ("pet", "guest-*", "house", "object-*", "prop-*", "hand-*", "weather-*", "trail-*", "sleigh"):
+    for label in ("pet", "guest-*", "house", "house-*", "object-*", "prop-*", "hand-*", "weather-*", "trail-*", "sleigh"):
         assert label in floating["windows"], label
 
 

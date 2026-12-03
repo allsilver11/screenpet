@@ -33,6 +33,7 @@ use screenpet_core::world::World;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::house::{self, HouseState};
+use screenpet_core::house_groups;
 use crate::network::{NetInput, Network};
 use crate::objects::{ObjectInput, Objects};
 use crate::pets::PetEntry;
@@ -134,10 +135,14 @@ pub enum Input {
     ToggleFocus,
     /// 🍅 뽀모도로 길이 (설정에 남음, 켜져 있으면 새 길이로 다시 시작)
     SetFocusLength(FocusLength),
-    /// 하우스 창을 눌렀음 (배고프면 음식 고르기, 아니면 손 흔들기)
-    HouseClick,
+    /// 집 창(라벨)을 눌렀음 (그 집 안에 배고픈 펫이 있으면 음식 고르기, 아니면 손 흔들기)
+    HouseClick(String),
     /// 하우스를 끌어 옮겼음 (house.rs). save = 다 놓았음 — 새 자리를 설정에 적음
     HouseMoved { save: bool },
+    /// 🏘️ 첫 펫이 from인 집을 첫 펫이 into인 집 위에 놓았음 — from 집 펫들이 into 집으로 들어감 (house.rs drag)
+    HouseMerge { from: String, into: String },
+    /// 🏘️ 집 따로 짓기: 같이 사는 집을 펫마다 한 채씩으로 나눔 (트레이)
+    SplitHouses,
     /// 손님(label)을 주인에게 돌려보냄 (손님 우클릭 메뉴)
     SendHome { label: String },
     /// 🍚 놀러 온 친구 동물에게 밥 주기: 먹으면 일시적으로 커짐 (성장과 상관없음)
@@ -266,15 +271,16 @@ fn picked(app: &AppHandle, slots: &[Slot]) -> usize {
     slots.iter().take_while(|s| s.is_own()).position(|s| s.label == label).unwrap_or(OWN)
 }
 
-/// 🐾🐾🐾 그릇 밥을 받을 펫들: 음식을 고른 펫 창이면 그 펫, 하우스 창이면 하우스 안의 배고픈 펫 (없으면 하우스 안 첫 펫),
+/// 🐾🐾🐾 그릇 밥을 받을 펫들: 음식을 고른 펫 창이면 그 펫, 집 창이면 그 집 안의 배고픈 펫 (없으면 그 집 안 첫 펫),
 /// 트레이면 친구 화면에 가 있지 않은 배고픈 펫 모두 (아무도 안 고프면 고른 펫 — 배불러 갸웃하거나 간식은 먹음)
 fn feed_targets(app: &AppHandle, slots: &[Slot], config: &Config, label: Option<&str>) -> Vec<usize> {
     let n = own_count(slots);
     let home = |i: &usize| !slots[*i].pet.is_away();
     let hungry = |i: &usize| care_of(config, &slots[*i]).is_hungry();
     match label {
-        Some(l) if l == house::LABEL => {
-            let inside: Vec<usize> = (0..n).filter(|&i| slots[i].pet.is_housed()).collect();
+        Some(l) if house::is_label(l) => {
+            let home = house::index_of_label(l);
+            let inside: Vec<usize> = (0..n).filter(|&i| slots[i].pet.is_housed() && Some(house_of(&slots[i])) == home).collect();
             inside.iter().copied().find(|i| hungry(i)).or(inside.first().copied()).into_iter().collect()
         }
         Some(l) => slots[..n].iter().position(|s| s.label == l).into_iter().collect(),
@@ -418,10 +424,10 @@ fn sync_ords(slots: &mut [Slot], config: &Config) {
     }
 }
 
-/// 지금 내 동물의 말풍선·음식 고르기를 띄울 창: 하우스 안이면 하우스 창, 아니면 그 펫 창
+/// 지금 내 동물의 말풍선·음식 고르기를 띄울 창: 하우스 안이면 그 펫이 사는 집 창, 아니면 그 펫 창
 pub(crate) fn speech_target(s: &Slot) -> &str {
     if s.pet.is_housed() {
-        house::LABEL
+        house::label(house_of(s))
     } else {
         s.label.as_str()
     }
@@ -464,9 +470,97 @@ fn in_or_going_home(pet: &Pet) -> bool {
     pet.is_housed() || pet.is_going_home() || pet.returns_home()
 }
 
-/// 하우스에서 꺼냄: 문 앞에서 걸어 나옴 (가는 중이었다면 그 자리에서 멈춤). 집 창은 hide_house_if_empty가 다룸
+/// 🏘️ 그 펫이 사는 집 번호 (집이 아직 없으면 첫 집)
+fn house_of(s: &Slot) -> usize {
+    s.uid().and_then(house::index_of_pet).unwrap_or(0)
+}
+
+/// 🏘️ 그 펫이 사는 집의 자리
+fn house_spot(app: &AppHandle, s: &Slot) -> house::Spot {
+    house::spot(app, house_of(s), &s.world.work_areas, s.dpi)
+}
+
+/// 🏘️ 집마다 자리 (틱마다·입력마다 한 번 — 모니터 목록을 한 번만 읽음)
+fn house_spots(app: &AppHandle, slots: &[Slot]) -> Vec<house::Spot> {
+    house::spots(app, &slots[OWN].world.work_areas, slots[OWN].dpi)
+}
+
+/// 🏘️ spots 중 그 펫이 사는 집의 자리
+fn spot_in(spots: &[house::Spot], s: &Slot) -> house::Spot {
+    spots.get(house_of(s)).copied().unwrap_or(spots[0])
+}
+
+/// 🏘️ 집 창 i를 그 자리에 보임 (없으면 만듦). 모두 숨겨 뒀으면 그대로 — 보일 때 나타남. again = 이미 보여도 다시 놓음
+fn show_house(app: &AppHandle, i: usize, spot: &house::Spot, again: bool) {
+    if crate::windows_hidden(app) {
+        return;
+    }
+    // tao의 is_visible은 조용히 숨긴 창을 아직 "보임"으로 앎 — OS에 물음 (모두 숨긴 채 하우스로 보내면 집이 끝내 안 보이던 버그)
+    if let Some(w) = house::ensure(app, i).filter(|w| again || !crate::overlay::is_shown(w)) {
+        house::show_at(&w, spot);
+    }
+}
+
+/// 🏘️ 집 목록을 설정에 적음 (옛 버전이 읽는 house_spot도 첫 집 자리로)
+fn store_houses(config: &mut Config) {
+    config.houses = house::houses();
+    if let Some(first) = config.houses.first().and_then(|h| h.spot.clone()) {
+        config.house_spot = Some(first);
+    }
+}
+
+/// 🏘️ 나온 펫에 맞춰 집 목록을 고침 (펫을 들이거나 쉬게 하거나 보내 주면 — 쉬는 펫의 집은 없어지고, 같이 살던 집은 남은 펫에게). 바뀌었으면 true
+fn settle_houses(config: &Config) -> bool {
+    let out: Vec<&str> = config.out_pets().map(|p| p.uid.as_str()).collect();
+    let now = house::houses();
+    let settled = house_groups::settle(&now, &out, config.house_spot.as_ref());
+    if settled == now {
+        return false;
+    }
+    house::restore(settled);
+    true
+}
+
+/// 🏘️ 집마다 창에 보일 상태와 문간 펫 슬롯: 집 그림은 그 집 첫 펫 (창이 없으면 설정의 종류·단계), 문간엔 안에 있는 펫이
+/// DOOR_TURN_SECS마다 차례로 (아무도 안에 없으면 첫 펫 — 문간은 비어 있음). elapsed = 문간 차례 시계 (초)
+fn house_views(app: &AppHandle, slots: &[Slot], config: &Config, elapsed: f64) -> Vec<(HouseState, Option<usize>)> {
+    let n = own_count(slots);
+    let slot_of = |uid: &str| slots[..n].iter().position(|s| s.uid() == Some(uid));
+    house::houses()
+        .iter()
+        .take(house::LABELS.len())
+        .map(|h| {
+            let members: Vec<usize> = h.pets.iter().filter_map(|u| slot_of(u)).collect();
+            let inside: Vec<usize> = members.iter().copied().filter(|&i| slots[i].pet.is_housed()).collect();
+            let door = if inside.is_empty() { members.first().copied() } else { Some(inside[house_groups::door_turn(inside.len(), elapsed)]) };
+            let owner = h.pets.first().map(String::as_str).unwrap_or_default();
+            let (kind, home_stage) = match slot_of(owner) {
+                Some(i) => (slots[i].entry.manifest.house_kind(), slots[i].shown.stage),
+                None => config.own_pet(owner).map_or((screenpet_core::manifest::HouseKind::House, Stage::Teenager), |p| (house::house_kind(app, &p.species), p.care.stage)),
+            };
+            let hungry = |i: usize| care_of(config, &slots[i]).is_hungry();
+            let occupied = members.iter().any(|&i| in_or_going_home(&slots[i].pet));
+            let state = match door {
+                Some(d) => HouseState {
+                    pet: slots[d].shown.pet.clone(),
+                    stage: slots[d].shown.stage,
+                    scale: slots[d].shown.base,
+                    hungry: inside.iter().any(|&i| hungry(i)) || (!slots[d].pet.is_housed() && hungry(d)),
+                    housed: slots[d].pet.is_housed(),
+                    kind,
+                    home_stage,
+                    occupied,
+                },
+                None => HouseState { kind, home_stage, ..HouseState::empty() },
+            };
+            (state, door)
+        })
+        .collect()
+}
+
+/// 하우스에서 꺼냄: 문 앞에서 걸어 나옴 (가는 중이었다면 그 자리에서 멈춤). 집 창은 hide_empty_houses가 다룸
 fn leave_house_now(app: &AppHandle, own: &mut Slot) {
-    let spot = house::spot(app, &own.world.work_areas, own.dpi);
+    let spot = house_spot(app, own);
     let was_inside = own.pet.is_housed();
     own.pet.leave_house(&own.world, spot.door_x, spot.ground);
     if was_inside {
@@ -475,14 +569,13 @@ fn leave_house_now(app: &AppHandle, own: &mut Slot) {
 }
 
 /// 🔄 떠 있는 창을 모두 새로 고침 (트레이 🔄 새로고침, 💤 잠금 풀기·절전에서 깸·모니터 바뀜 뒤 — 코어 wake.rs):
-/// 펫·손님 창은 웹뷰를 다시 읽고 제자리에 다시 보임, 하우스는 다시 읽고 하우스 안 펫이 있으면 구석에 다시 보임,
+/// 펫·손님 창은 웹뷰를 다시 읽고 제자리에 다시 보임, 집 창들은 다시 읽고 펫이 사는 집은 그 자리에 다시 보임,
 /// 밥그릇·손 음식·눈사람(prop-·hand-)·물건·탈것·날씨·구름·썰매 창도 다시 읽음.
 /// 페이지가 듣기를 마치면 (pages.rs page_ready → Input::PageReady) 그 창의 모습을 다시 보내고 모아 둔 말풍선 등을 보냄
 #[allow(clippy::too_many_arguments)]
 fn refresh_windows(
     app: &AppHandle,
     slots: &mut [Slot],
-    house_window: Option<&tauri::WebviewWindow>,
     objects: &mut Objects,
     vehicles: &mut crate::vehicles::Vehicles,
     weather: &mut WeatherFx,
@@ -492,12 +585,12 @@ fn refresh_windows(
     for s in slots.iter_mut() {
         s.reload_view();
     }
-    if let Some(hw) = house_window {
-        crate::pages::begin(house::LABEL);
+    for hw in house::windows(app) {
+        crate::pages::begin(hw.label());
         let _ = hw.reload();
-        if !crate::windows_hidden(app) && slots.iter().take_while(|s| s.is_own()).any(|s| s.pet.is_housed()) {
-            house::show_in_corner(app);
-        }
+    }
+    if !crate::windows_hidden(app) && slots.iter().take_while(|s| s.is_own()).any(|s| s.pet.is_housed()) {
+        house::show_occupied(app);
     }
     for (label, w) in app.webview_windows() {
         if label.starts_with("prop-") || label.starts_with("hand-") {
@@ -547,13 +640,16 @@ fn monitors_now(app: &AppHandle) -> Vec<screenpet_core::wake::Monitor> {
         .collect()
 }
 
-/// 🐾🐾🐾 하우스 안이거나 하우스로 가는 내 펫이 하나도 없으면 집 창을 숨김 (한 마리만 꺼내 보내도 남은 펫들의 집은 그대로)
-fn hide_house_if_empty(slots: &[Slot], house_window: Option<&tauri::WebviewWindow>) {
-    if slots.iter().take_while(|s| s.is_own()).any(|s| in_or_going_home(&s.pet)) {
-        return;
-    }
-    if let Some(hw) = house_window {
-        crate::overlay::hide_quietly(hw);
+/// 🏘️ 안에 있거나 집으로 가는 펫이 하나도 없는 집 창을 숨김 (한 마리만 꺼내 보내도 남은 펫들의 집은 그대로). 없어진 집 창도 숨김
+fn hide_empty_houses(app: &AppHandle, slots: &[Slot]) {
+    let n = own_count(slots);
+    let count = house::houses().len();
+    for (i, label) in house::LABELS.iter().enumerate() {
+        let Some(hw) = app.get_webview_window(label) else { continue };
+        let lived = i < count && slots[..n].iter().any(|s| house_of(s) == i && in_or_going_home(&s.pet));
+        if !lived {
+            crate::overlay::hide_quietly(&hw);
+        }
     }
 }
 
@@ -611,9 +707,11 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
         eprintln!("pet window not found; game loop not started");
         return;
     };
-    let house_window = app.get_webview_window(house::LABEL);
     let mut config = config;
-    house::restore(config.house_spot.clone());
+    // 🏘️ 나온 펫마다 집 (옛 설정이면 첫 집이 옛 하우스 자리)
+    house::restore(config.houses.clone());
+    settle_houses(&config);
+    config.houses = house::houses();
     let Some(lead) = config.lead_pet().cloned() else {
         eprintln!("no pet in the config; game loop not started");
         return;
@@ -641,9 +739,10 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
         slots[i].track.locked = care.locked;
     }
     if config.housed {
-        // 지난번에 하우스 안에서 끝났음 — 하우스 안에서 시작함 (🐾🐾🐾 모두)
-        let spot = house::spot(&app, &slots[OWN].world.work_areas, slots[OWN].dpi);
+        // 지난번에 하우스 안에서 끝났음 — 하우스 안에서 시작함 (🐾🐾🐾 모두 자기 집에)
+        let spots = house_spots(&app, &slots);
         for own in slots.iter_mut().filter(|s| s.is_own()) {
+            let spot = spot_in(&spots, own);
             // 몸은 문 앞 바닥에 둠 (화면 위에서 떨어지던 자리가 아니라)
             own.pet.body.x = spot.door_x;
             if let Some((_, ay)) = own.world.anchor(spot.ground) {
@@ -652,10 +751,19 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
             own.pet.enter_house();
             own.track.was_housed = true;
         }
-        if let Some(hw) = &house_window {
-            house::show_at(hw, &spot);
+        let lived: Vec<usize> = slots.iter().filter(|s| s.is_own()).map(house_of).collect();
+        for (i, spot) in spots.iter().enumerate() {
+            if lived.contains(&i) {
+                show_house(&app, i, spot, true);
+            }
         }
     }
+    // 🏘️ 🏘️ 집 따로 짓기는 같이 사는 집이 있을 때만
+    let _ = app.state::<AppState>().menu.split_house.set_enabled(house_groups::can_split(&house::houses()));
+    // 🏘️ 집 목록이 바뀌었음 (합치기·나누기·펫 바뀜) — 틱 끝에서 집 상태를 맞춘 뒤 문 자리·집 창을 다시 놓음
+    let mut houses_moved = false;
+    // 🏘️ 같이 사는 집 문간 차례 시계
+    let door_clock = Instant::now();
     // 🐾🐾🐾 메뉴(고른 펫·하우스 글자)는 틱 끝에서 펫들의 모습이 바뀌었거나 이것이 켜져 있으면 다시 맞춤
     let mut menu_dirty = true;
     // 메뉴의 바뀐 글자만 맞추면 됨 (펫을 눌러 고른 펫이 바뀜 — menu_dirty는 메뉴를 막 눌러 체크를 다 다시 써야 할 때)
@@ -671,7 +779,8 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
     }
     // 🏠 집으로 달려가는 동안 집이 보이는지 OS에 묻는 틱 세기 (HOUSE_CHECK_TICKS마다 한 번)
     let mut house_checks: u32 = 0;
-    let mut last_house: Option<HouseState> = None;
+    // 처음엔 main이 적어 둔 상태와 견줌 (첫 틱에 집 주인이 다르면 집 크기를 다시 맞춤)
+    let mut last_house: Vec<HouseState> = app.state::<AppState>().house.lock().unwrap().clone();
     if std::env::var_os(DEBUG_GUEST_ENV).is_some() {
         spawn_debug_guest(&app, &mut slots);
     }
@@ -931,7 +1040,7 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                         continue;
                     }
                     drop_own_slot(&app, &mut slots, i, &mut hand, &mut hand_win, (&mut control_on, &mut control_label), &mut props);
-                    hide_house_if_empty(&slots, house_window.as_ref());
+                    hide_empty_houses(&app, &slots);
                     menu_dirty = true;
                     save_config(&app, &mut config);
                 }
@@ -1030,7 +1139,7 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                 Input::Feed { food, label } => {
                     let n = own_count(&slots);
                     // 직접 주기: 음식이 커서 끝에 붙음 (먹이기는 닿는 펫 입에 닿을 때). 모두 하우스 안·친구 화면이면 그릇으로
-                    if config.feed_mode.by_hand(food) && slots[..n].iter().any(|s| s.on_screen()) && label.as_deref() != Some(house::LABEL) {
+                    if config.feed_mode.by_hand(food) && slots[..n].iter().any(|s| s.on_screen()) && !label.as_deref().is_some_and(house::is_label) {
                         if hand.is_some() {
                             for s in slots[..n].iter_mut() {
                                 s.pet.end_hand();
@@ -1050,7 +1159,7 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                     for i in feed_targets(&app, &slots, &config, label.as_deref()) {
                         if slots[i].pet.is_housed() {
                             // 하우스 안이면 문 앞에 그릇이 놓이고 동물이 나와서 먹음
-                            let spot = house::spot(&app, &slots[i].world.work_areas, slots[i].dpi);
+                            let spot = house_spot(&app, &slots[i]);
                             slots[i].pet.set_house_door(spot.ground, spot.door_x);
                         }
                         let mut care = care_of(&config, &slots[i]);
@@ -1116,29 +1225,29 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                     share_care(&network, &config, true);
                 }
                 Input::ToggleHouse => {
-                    // 🐾🐾🐾 모두 한 번에: 하우스 모드면 모두 나오고, 아니면 모두 들어감 (친구 화면에 가 있거나 가는 펫은 빼고)
+                    // 🐾🐾🐾 모두 한 번에: 하우스 모드면 모두 나오고, 아니면 모두 자기 집으로 들어감 (친구 화면에 가 있거나 가는 펫은 빼고)
                     let n = own_count(&slots);
                     let home: Vec<usize> = (0..n).filter(|&i| !network.own_busy(&slots[i])).collect();
                     menu_dirty = true;
                     if home.is_empty() {
                         continue;
                     }
-                    let spot = house::spot(&app, &slots[OWN].world.work_areas, slots[OWN].dpi);
                     if config.housed {
                         for i in 0..n {
                             if home.contains(&i) && in_or_going_home(&slots[i].pet) {
                                 leave_house_now(&app, &mut slots[i]);
                             }
                         }
-                        hide_house_if_empty(&slots, house_window.as_ref());
+                        hide_empty_houses(&app, &slots);
                         config.housed = false;
                     } else {
-                        // 집이 먼저 나타나고, 동물들이 집으로 달려감 (모두 숨겨 뒀으면 보일 때 나타남)
-                        if let Some(hw) = house_window.as_ref().filter(|_| !crate::windows_hidden(&app)) {
-                            house::show_at(hw, &spot);
-                        }
+                        // 집들이 먼저 나타나고, 동물들이 저마다 자기 집으로 달려감 (모두 숨겨 뒀으면 보일 때 나타남)
+                        let spots = house_spots(&app, &slots);
                         for i in 0..n {
                             if home.contains(&i) {
+                                let h = house_of(&slots[i]);
+                                let spot = spots.get(h).copied().unwrap_or(spots[0]);
+                                show_house(&app, h, &spot, true);
                                 slots[i].pet.go_home(spot.ground, spot.door_x);
                                 // 펫 창에 떠 있던 음식 고르기는 닫음
                                 let _ = app.emit_to(slots[i].label.as_str(), "hide-picker", ());
@@ -1275,28 +1384,53 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                     set_stats_consent(&app, &mut config, &network, yes);
                     save_config(&app, &mut config);
                 }
-                Input::HouseClick => {
-                    // 🐾🐾🐾 하우스 안의 배고픈 펫이 있으면 그 펫의 음식 고르기
+                Input::HouseClick(label) => {
+                    // 🐾🐾🐾 그 집 안의 배고픈 펫이 있으면 그 펫의 음식 고르기
                     let n = own_count(&slots);
-                    if slots[..n].iter().any(|s| s.pet.is_housed()) {
-                        if let Some(s) = slots[..n].iter().find(|s| s.pet.is_housed() && care_of(&config, s).is_hungry()) {
-                            crate::pages::send(&app, &house::LABEL, "food-picker", favorite_of(&s.entry));
+                    let Some(h) = house::index_of_label(&label) else { continue };
+                    let inside: Vec<&Slot> = slots[..n].iter().filter(|s| s.pet.is_housed() && house_of(s) == h).collect();
+                    if !inside.is_empty() {
+                        if let Some(s) = inside.iter().find(|s| care_of(&config, s).is_hungry()) {
+                            crate::pages::send(&app, &label, "food-picker", favorite_of(&s.entry));
                         } else {
-                            crate::pages::send(&app, &house::LABEL, "house-wave", ());
+                            crate::pages::send(&app, &label, "house-wave", ());
                         }
                     }
                 }
                 Input::HouseMoved { save } => {
                     // 문 자리가 집을 따라감: 집에 가는 중·나와서 먹는 중이면 새 문으로 (하던 일은 끊지 않음),
                     // 안에 있으면 그대로 안에 (먹이 그릇은 새 문 앞에)
-                    let spot = house::spot(&app, &slots[OWN].world.work_areas, slots[OWN].dpi);
+                    let spots = house_spots(&app, &slots);
                     for own in slots.iter_mut().filter(|s| s.is_own()) {
+                        let spot = spot_in(&spots, own);
                         own.pet.set_house_door(spot.ground, spot.door_x);
                     }
                     if save {
-                        config.house_spot = house::placed();
+                        store_houses(&mut config);
                         save_config(&app, &mut config);
                     }
+                }
+                Input::HouseMerge { from, into } => {
+                    // 🏘️ 끌어 놓은 집의 펫들이 받는 집으로 들어감 (안에 있던 펫은 그대로 새 집 안에, 가는 중이면 새 문으로)
+                    let mut list = house::houses();
+                    let (Some(f), Some(t)) = (house_groups::index_of(&list, &from), house_groups::index_of(&list, &into)) else { continue };
+                    if house_groups::merge(&mut list, f, t) {
+                        house::restore(list);
+                        houses_moved = true;
+                    }
+                    store_houses(&mut config);
+                    save_config(&app, &mut config);
+                }
+                Input::SplitHouses => {
+                    // 🏘️ 집 따로 짓기: 같이 살던 펫들이 저마다 그 옆에 새 집 (첫 펫은 그 자리 그대로)
+                    let mut list = house::houses();
+                    if house_groups::split_all(&mut list) {
+                        house::restore(list);
+                        houses_moved = true;
+                        store_houses(&mut config);
+                        save_config(&app, &mut config);
+                    }
+                    menu_dirty = true;
                 }
                 Input::FeedGuest { label } => {
                     // 성장 멈추기 친구 동물은 키우지 않음 (메뉴도 막혀 있음)
@@ -1364,7 +1498,7 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                     if network.can_send(&slots[i], &id) {
                         if in_or_going_home(&slots[i].pet) {
                             leave_house_now(&app, &mut slots[i]);
-                            hide_house_if_empty(&slots, house_window.as_ref());
+                            hide_empty_houses(&app, &slots);
                             // 다른 펫이 아직 하우스 안이면 하우스 모드는 그대로
                             config.housed = slots[..n].iter().any(|s| in_or_going_home(&s.pet));
                             menu_dirty = true;
@@ -1566,7 +1700,7 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                     return;
                 }
                 Input::Refresh => {
-                    refresh_windows(&app, &mut slots, house_window.as_ref(), &mut objects, &mut vehicles, &mut weather, &mut trail, &mut sleigh);
+                    refresh_windows(&app, &mut slots, &mut objects, &mut vehicles, &mut weather, &mut trail, &mut sleigh);
                 }
                 Input::PageReady(label) => {
                     resend_to(&app, &label, &mut slots, &mut objects, &mut vehicles, &mut weather, &mut trail, &mut sleigh);
@@ -2153,7 +2287,7 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
             let events = source.session_events();
             if let Some(reason) = wake.observe(secs, wall, events, &monitors_now(&app)) {
                 eprintln!("refreshing floating windows: {}", reason.name());
-                refresh_windows(&app, &mut slots, house_window.as_ref(), &mut objects, &mut vehicles, &mut weather, &mut trail, &mut sleigh);
+                refresh_windows(&app, &mut slots, &mut objects, &mut vehicles, &mut weather, &mut trail, &mut sleigh);
             }
         }
         crate::pages::tick(&app, now);
@@ -2168,10 +2302,18 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                 s.pet.cheer(screenpet_core::update::CHEER_SECS);
             }
         }
+        // 🏘️ 펫을 들이거나 쉬게 하거나 보내 줬으면 집 목록을 맞춤 (쉬는 펫의 집은 없어지고, 새 펫은 옆에 새 집)
+        if settle_houses(&config) {
+            store_houses(&mut config);
+            houses_moved = true;
+            save_config(&app, &mut config);
+        }
         // 🐾🐾🐾 펫마다: 먹이 조르기, 하우스 들어감·나옴, 친구 화면으로 떠남·돌아옴, 크기 바꾸기
-        let spot = house::spot(&app, &slots[OWN].world.work_areas, slots[OWN].dpi);
+        let spots = house_spots(&app, &slots);
         for i in 0..n {
             let care = care_of(&config, &slots[i]);
+            let home = house_of(&slots[i]);
+            let spot = spots.get(home).copied().unwrap_or(spots[0]);
             let own = &mut slots[i];
             if own.pet.take_food_request() {
                 crate::pages::send(&app, &speech_target(own), "food-picker", favorite_of(&own.entry));
@@ -2179,13 +2321,10 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
             if own.pet.is_housed() != own.track.was_housed {
                 own.track.was_housed = own.pet.is_housed();
                 if own.track.was_housed {
-                    // 문에 닿았음 — 펫 창을 숨기고 하우스 창 문간에 보임
+                    // 문에 닿았음 — 펫 창을 숨기고 그 집 창 문간에 보임
                     crate::overlay::hide_quietly(&own.window);
                     // 집으로 가는 동안 모두 숨겼다가 다시 보였으면 집이 아직 안 보임
-                    // tao의 is_visible은 조용히 숨긴 창을 아직 "보임"으로 앎 — OS에 물음 (모두 숨긴 채 하우스로 보내면 집이 끝내 안 보이던 버그)
-                    if let Some(hw) = house_window.as_ref().filter(|w| !crate::windows_hidden(&app) && !crate::overlay::is_shown(w)) {
-                        house::show_at(hw, &spot);
-                    }
+                    show_house(&app, home, &spot, false);
                 } else {
                     // 하우스에서 나왔음 (나오기, 또는 문 앞 그릇으로 먹으러) — 문 앞 자리로 옮긴 뒤 보임
                     own.need_show = true;
@@ -2209,9 +2348,7 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
             }
             // 🐾🐾🐾 하우스 모드인데 밖에 있음 (친구 화면에서 돌아왔음): 들어와 서면 하우스로 감
             if config.housed && own.on_screen() && !in_or_going_home(&own.pet) && own.pet.is_free_to_go() {
-                if let Some(hw) = house_window.as_ref().filter(|w| !crate::windows_hidden(&app) && !crate::overlay::is_shown(w)) {
-                    house::show_at(hw, &spot);
-                }
+                show_house(&app, home, &spot, false);
                 own.pet.go_home(spot.ground, spot.door_x);
             }
             // 먹다가 눌린 동안(Pressed)도 먹는 중으로 봄 — 손을 떼면 계속 먹으므로 크기를 미리 바꾸지 않음.
@@ -2228,28 +2365,47 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
         }
         // 🏠 집으로 달려가는 중인데 집이 안 보임 (모두 숨긴 채 하우스로 보낸 뒤 다시 보였음): 집을 보임 — 1초에 한 번쯤만 OS에 물음
         house_checks = house_checks.wrapping_add(1);
-        if slots[..n].iter().any(|s| s.pet.is_going_home()) && house_checks % HOUSE_CHECK_TICKS == 0 && !crate::windows_hidden(&app) {
-            if let Some(hw) = house_window.as_ref().filter(|w| !crate::overlay::is_shown(w)) {
-                house::show_at(hw, &spot);
+        if house_checks % HOUSE_CHECK_TICKS == 0 && !crate::windows_hidden(&app) {
+            let going: Vec<usize> = slots[..n].iter().filter(|s| s.pet.is_going_home()).map(house_of).collect();
+            for (h, spot) in spots.iter().enumerate().filter(|(h, _)| going.contains(h)) {
+                show_house(&app, h, spot, false);
             }
         }
-        // 🐾🐾🐾 하우스 문간에 보이는 펫: 하우스 안의 첫 펫 (아무도 없으면 첫 펫). 시트·크기는 지금 보이는 것 (성장 직후 먹는 동안엔 한 단계 늦음)
-        let house_pet = slots[..n].iter().position(|s| s.pet.is_housed()).unwrap_or(OWN);
-        let house_label = slots[house_pet].label.clone();
-        let house_state = {
-            let own = &slots[house_pet];
-            HouseState {
-                pet: own.shown.pet.clone(),
-                stage: own.shown.stage,
-                scale: own.shown.base,
-                hungry: slots[..n].iter().filter(|s| s.pet.is_housed()).any(|s| care_of(&config, s).is_hungry()) || (!own.pet.is_housed() && care_of(&config, own).is_hungry()),
-                housed: own.pet.is_housed(),
+        // 🏘️ 집마다 문간에 보이는 펫: 그 집 안의 펫이 차례로 (아무도 없으면 첫 펫). 시트·크기는 지금 보이는 것 (성장 직후 먹는 동안엔 한 단계 늦음)
+        let views = house_views(&app, &slots, &config, door_clock.elapsed().as_secs_f64());
+        // (문간 펫 창 라벨, 그 집 창 라벨) — 문간 펫의 먹기·축하를 그 집 창에도 보냄
+        let door_labels: Vec<(String, &'static str)> = views.iter().enumerate().filter_map(|(h, (_, d))| d.map(|d| (slots[d].label.clone(), house::label(h)))).collect();
+        let mut states: Vec<HouseState> = views.into_iter().map(|(s, _)| s).collect();
+        states.resize(house::LABELS.len(), HouseState::empty());
+        if last_house != states {
+            *app.state::<AppState>().house.lock().unwrap() = states.clone();
+            for (h, st) in states.iter().enumerate() {
+                let before = last_house.get(h);
+                if before != Some(st) {
+                    let _ = app.emit_to(house::label(h), "house-state", st.clone());
+                }
+                // 집 주인이 바뀌었거나 자랐으면 집 크기를 다시 맞춤
+                if before.is_some_and(|b| (b.kind, b.home_stage) != (st.kind, st.home_stage)) {
+                    house::refit(&app, h);
+                }
             }
-        };
-        if last_house.as_ref() != Some(&house_state) {
-            *app.state::<AppState>().house.lock().unwrap() = house_state.clone();
-            let _ = app.emit_to(house::LABEL, "house-state", house_state.clone());
-            last_house = Some(house_state);
+            last_house = states;
+        }
+        if houses_moved {
+            // 🏘️ 합치기·나누기·펫 바뀜: 펫마다 새 문 자리 (안에 있으면 그대로 새 집 안에), 사는 집 창은 그 자리에 보이고 빈 집 창은 숨김
+            houses_moved = false;
+            let spots = house_spots(&app, &slots);
+            for own in slots[..n].iter_mut() {
+                let spot = spot_in(&spots, own);
+                own.pet.set_house_door(spot.ground, spot.door_x);
+            }
+            hide_empty_houses(&app, &slots);
+            for (h, spot) in spots.iter().enumerate() {
+                if last_house.get(h).is_some_and(|s| s.occupied) {
+                    show_house(&app, h, spot, true);
+                }
+            }
+            let _ = app.state::<AppState>().menu.split_house.set_enabled(house_groups::can_split(&house::houses()));
         }
         // 🐾🐾🐾 메뉴: 펫들의 모습이 바뀌었으면 (단계·성장 멈춤·하우스·놀러 감·종류·조작) 펫 하위 메뉴들과 하우스 글자를 맞춤
         let views = own_views(&app.state::<AppState>().pets, &slots, &config, &network, &sleigh, control_on.then_some(control_label.as_str()));
@@ -2272,9 +2428,9 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
             s.place(hidden);
             if let Some(render) = s.take_render(&app) {
                 let _ = app.emit_to(s.label.as_str(), "pet-render", render);
-                if s.label == house_label {
-                    // 하우스 창 문간도 (문간에 보이는) 내 동물의 먹기·축하를 보여 줌
-                    let _ = app.emit_to(house::LABEL, "pet-render", render);
+                if let Some((_, hl)) = door_labels.iter().find(|(l, _)| *l == s.label) {
+                    // 집 창 문간도 (문간에 보이는) 내 동물의 먹기·축하를 보여 줌
+                    let _ = app.emit_to(*hl, "pet-render", render);
                 }
             }
         }

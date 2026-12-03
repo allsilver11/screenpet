@@ -63,8 +63,8 @@ pub struct AppState {
     pub slots: Mutex<HashMap<String, SlotInfo>>,
     /// 트레이와 우클릭에 같이 쓰는 메뉴
     pub menu: tray::TrayMenu,
-    /// 하우스 창에 보이는 상태 — 게임 루프가 갱신 (하우스 웹뷰 첫 로드용)
-    pub house: Mutex<HouseState>,
+    /// 집 창마다 보이는 상태 (집 번호 순, house::LABELS만큼) — 게임 루프가 갱신 (하우스 웹뷰 첫 로드용·집 크기)
+    pub house: Mutex<Vec<HouseState>>,
     /// 동물이 하우스 안에 있음 — 게임 루프가 갱신 (트레이 숨기기/보이기가 어느 창을 다룰지)
     pub housed: AtomicBool,
     /// 내 동물이 친구 화면에 가 있음 — 게임 루프가 갱신 (그동안 펫 창은 숨긴 채로 둠)
@@ -120,39 +120,39 @@ fn note_space(window: WebviewWindow, state: State<AppState>, open: bool) {
 /// 하우스 창만 다른 창을 물음: label "pet" = 내 동물의 지금 모습
 #[tauri::command]
 fn slot_info(window: WebviewWindow, state: State<AppState>, label: Option<String>) -> Result<SlotInfo, String> {
-    let label = if window.label() == house::LABEL { label.filter(|l| slots::is_own_label(l)).unwrap_or_else(|| window.label().to_string()) } else { window.label().to_string() };
+    let label = if house::is_label(window.label()) { label.filter(|l| slots::is_own_label(l)).unwrap_or_else(|| window.label().to_string()) } else { window.label().to_string() };
     state.slots.lock().unwrap().get(&label).cloned().ok_or_else(|| format!("no pet for window {label}"))
 }
 
 /// 하우스 창의 지금 상태 (웹뷰 첫 로드용)
 #[tauri::command]
 fn house_state(window: WebviewWindow, state: State<AppState>) -> Result<HouseState, String> {
-    if window.label() != house::LABEL {
+    let Some(i) = house::index_of_label(window.label()) else {
         return Err("wrong window".into());
-    }
-    Ok(state.house.lock().unwrap().clone())
+    };
+    Ok(state.house.lock().unwrap().get(i).cloned().unwrap_or_else(HouseState::empty))
 }
 
-/// 하우스 창에서 집을 끌기 시작했음 — 하우스 창이 부른 것만 받음
+/// 집 창에서 집을 끌기 시작했음 — 집 창이 부른 것만 받음
 #[tauri::command]
 fn house_drag_start(window: WebviewWindow) {
-    if window.label() == house::LABEL {
-        house::start_drag(window.app_handle());
+    if house::is_label(window.label()) {
+        house::start_drag(window.app_handle(), window.label());
     }
 }
 
 /// 하우스 창을 눌렀음 — 배고프면 음식 고르기, 아니면 문간에서 손 흔들기
 #[tauri::command]
 fn house_click(window: WebviewWindow, state: State<AppState>) {
-    if window.label() == house::LABEL {
-        state.send(Input::HouseClick);
+    if house::is_label(window.label()) {
+        state.send(Input::HouseClick(window.label().to_string()));
     }
 }
 
 /// 음식 고르기 버튼 — 내 동물(펫 창·하우스 창)만 먹음. 손님은 밥을 먹지 않음
 #[tauri::command]
 fn feed(window: WebviewWindow, state: State<AppState>, food: String) {
-    if !slots::is_own_label(window.label()) && window.label() != house::LABEL {
+    if !slots::is_own_label(window.label()) && !house::is_label(window.label()) {
         return;
     }
     let Some(food) = Food::from_name(&food) else { return };
@@ -166,7 +166,7 @@ fn feed(window: WebviewWindow, state: State<AppState>, food: String) {
 #[tauri::command]
 async fn show_menu(window: tauri::Window, state: State<'_, AppState>) -> Result<(), String> {
     let label = window.label().to_string();
-    if !is_pet_window(&label) && label != house::LABEL {
+    if !is_pet_window(&label) && !house::is_label(&label) {
         return Ok(());
     }
     // 직접 주기 중의 우클릭은 음식을 거두는 것 (게임 루프가 전역 버튼으로 읽음) — 메뉴는 띄우지 않음
@@ -277,12 +277,17 @@ fn main() {
             let (tx, rx) = mpsc::channel();
             let menu = tray::build(app.handle(), &pets, &game_loop::favorite_of(&entry), cfg.housed, cfg.feed_mode, cfg.dev_secret().is_some())?;
             let stage = slots::stage_payload(&entry, care.stage, cfg.pet_size());
-            let house_state = HouseState {
+            // 첫 집은 대표 펫 집으로 시작 (게임 루프가 첫 틱에 집마다 맞춤)
+            let mut house_state = vec![HouseState::empty(); house::LABELS.len()];
+            house_state[0] = HouseState {
                 pet: stage.pet.clone(),
                 stage: stage.stage,
                 scale: stage.base,
                 hungry: care.is_hungry(),
                 housed: cfg.housed,
+                kind: entry.manifest.house_kind(),
+                home_stage: stage.stage,
+                occupied: cfg.housed,
             };
             install_panic_log(config_dir.clone());
             app.manage(AppState {

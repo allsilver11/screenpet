@@ -106,7 +106,9 @@ impl Presence {
         }
         let out = self.rhythm.tick_all(&input, &mut list, marks);
         if out.house_wave {
-            crate::pages::send(&app, &house::LABEL, "house-wave", ());
+            for label in house::LABELS {
+                crate::pages::send(&app, label, "house-wave", ());
+            }
         }
         let overlay = self.rhythm.overlay(&input);
         if self.last != Some(overlay) || now - self.last_sent >= RESEND_EVERY {

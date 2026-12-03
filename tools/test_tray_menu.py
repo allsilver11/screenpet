@@ -14,7 +14,7 @@ def test_top_level_order():
     names = [sep or name for sep, name in items]
     # 펫 하위 메뉴는 게임 루프가 danni·구분선 다음(PETS_POSITION)에 펫마다 끼움 — 그 아래 펫 추가·밥·하우스
     # 나무는 docs/superpowers/specs/2026-11-26-tray-menu.md — 🏡 집에 와(놀러 갔을 때)는 하우스 아래, 🎮 조작은 숨기기 위에 게임 루프가 끼움
-    assert names == ["easter_egg", "separator", "add_menu", "separator", "feed", "house", "toggle", "focus", "separator", "play", "separator", "settings", "info", "separator", "refresh", "restart", "quit"]
+    assert names == ["easter_egg", "separator", "add_menu", "separator", "feed", "house", "split_house", "toggle", "focus", "separator", "play", "separator", "settings", "info", "separator", "refresh", "restart", "quit"]
     assert "const PETS_POSITION: usize = 2;" in TRAY and "menu.menu.insert(&m.sub, PETS_POSITION + i)" in TRAY
     # 📮 건의함은 누구나, 건의하기 바로 밑 (개발자 컴퓨터에서는 개발자 건의함을 연다) — ℹ️ 도움말·건의 ▸ 안
     assert 'Submenu::with_items(app, "ℹ️ 도움말·건의", true, &[&help, &whats_new, &feedback, &board])' in TRAY

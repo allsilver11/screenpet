@@ -171,11 +171,13 @@ def test_sending_one_housed_pet_out_keeps_the_house_for_the_others():
     loop = _text("game_loop.rs")
     leave = _fn(loop, "fn leave_house_now(")
     assert "hide_quietly" not in leave
-    assert "fn hide_house_if_empty(" in loop
+    # 🏘️ 펫마다 집: 사는 펫이 하나도 없는 집 창만 숨김
+    hide = _fn(loop, "fn hide_empty_houses(")
+    assert "in_or_going_home(&s.pet)" in hide and "house_of(s) == i" in hide
     house = loop[loop.index("Input::ToggleHouse =>"):loop.index("Input::ToggleControl(_) if dodge.is_open()")]
-    assert "hide_house_if_empty(" in house
+    assert "hide_empty_houses(" in house
     send = loop[loop.index("input @ (Input::Net(NetInput::SendTo(_))"):loop.index("Input::Vehicle(input) =>")]
-    assert "hide_house_if_empty(" in send
+    assert "hide_empty_houses(" in send
 
 
 def test_a_window_handed_to_an_off_screen_pet_is_hidden():
@@ -331,3 +333,22 @@ def test_pet_names_keep_their_place_while_one_rests():
 def test_help_tells_about_resting():
     help_ = (ROOT / "ui" / "help.html").read_text(encoding="utf-8")
     assert "💤 쉬게 하기" in help_ and "다시 데려오기" in help_
+
+
+# ---- 🏘️ 펫마다 집 (2026-12-03) ----
+
+
+def test_each_pet_has_its_own_house_window_and_drag_merges():
+    """펫마다 집 창 (house, house-1, house-2) — 끌어 겹치면 합치고 🏘️ 집 따로 짓기로 나눔 (규칙은 코어 house_groups.rs)"""
+    house = _text("house.rs")
+    assert 'pub const LABELS: [&str; MAX_OWN_PETS] = [LABEL, "house-1", "house-2"];' in house
+    drag = _fn(house, "fn drag(")
+    assert "house_groups::merge_target(" in drag and "Input::HouseMerge" in drag and "is_shown" in drag
+    loop = _text("game_loop.rs")
+    assert "Input::HouseMerge { from, into } =>" in loop and "house_groups::merge(" in loop
+    assert "Input::SplitHouses =>" in loop and "house_groups::split_all(" in loop
+    assert "house_groups::settle(" in _fn(loop, "fn settle_houses(")
+    tray = _text("tray.rs")
+    assert '"🏘️ 집 따로 짓기"' in tray and "SPLIT_HOUSE_ID => send(app, Input::SplitHouses)" in tray
+    js = (ROOT / "ui" / "house.js").read_text(encoding="utf-8")
+    assert "house.home_stage" in js and "house.kind" in js

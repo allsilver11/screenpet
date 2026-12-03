@@ -93,8 +93,8 @@ pub enum Locomotion {
     Hop,
 }
 
-/// 사는 집 그림 (pet.json `house`, 없으면 보통 집)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+/// 사는 집 그림 (pet.json `house`, 없으면 보통 집 — 하우스 창에도 이 이름으로 보냄)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HouseKind {
     /// 보통 집 (ui/house/house_<stage>)

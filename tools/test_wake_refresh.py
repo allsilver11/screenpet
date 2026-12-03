@@ -52,8 +52,9 @@ def test_the_game_loop_refreshes_after_waking():
 def test_refresh_reloads_and_reshows_every_floating_window():
     refresh = _fn(LOOP, "fn refresh_windows(")
     assert "s.reload_view();" in refresh
-    assert "hw.reload()" in refresh and "house::show_in_corner(app)" in refresh and "windows_hidden(app)" in refresh
-    assert "crate::pages::begin(house::LABEL);" in refresh
+    assert "hw.reload()" in refresh and "house::show_occupied(app)" in refresh and "windows_hidden(app)" in refresh
+    # 🏘️ 집 창마다 (펫마다 집)
+    assert "for hw in house::windows(app)" in refresh and "crate::pages::begin(hw.label());" in refresh
     assert '"prop-"' in refresh and '"hand-"' in refresh
     for part in ("objects.reload_windows()", "vehicles.reload_windows()", "weather.reload_windows()", "trail.reload_windows()", "sleigh.reload_windows()"):
         assert part in refresh, part

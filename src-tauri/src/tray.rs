@@ -87,6 +87,8 @@ const BRING_DEVICE_ID: &str = "net:bring-device";
 const PETS_POSITION: usize = 2;
 /// 🏠 하우스 항목 id ("집에 와"는 이 항목 바로 아래에 끼어듦)
 const HOUSE_ID: &str = "house";
+/// 🏘️ 집 따로 짓기 (같이 사는 집을 펫마다 한 채씩으로 나눔)
+const SPLIT_HOUSE_ID: &str = "split_house";
 /// 🎮 놀기 ▸ 🕐 최근 한 시간 창 열기
 const TIMELINE_ID: &str = "timeline";
 /// ✨ 업데이트 소식 (지금 버전 릴리즈 노트)
@@ -237,6 +239,8 @@ pub struct TrayMenu {
     pub favorite: [MenuItem<Wry>; 2],
     /// 하우스 들어가기 / 나오기 (글자가 바뀜)
     pub house: MenuItem<Wry>,
+    /// 🏘️ 집 따로 짓기 (같이 사는 집이 있을 때만 켜짐 — 게임 루프가 맞춤)
+    pub split_house: MenuItem<Wry>,
     /// 🐾 커서 장난 (게임 루프가 실제 설정으로 다시 맞춤)
     pub cursor_play: CheckMenuItem<Wry>,
     /// ⌨️ 타자 응원 (게임 루프가 실제 설정으로 다시 맞춤)
@@ -1095,13 +1099,11 @@ pub fn toggle_label(hidden: bool) -> &'static str {
     }
 }
 
-/// 내 동물 창들(하우스 안의 펫이 있으면 하우스 창도)과 손님 창을 모두 보임. 하우스는 지금 구석에 다시 놓음
+/// 내 동물 창들(펫이 사는 집이 있으면 그 집 창들도)과 손님 창을 모두 보임. 집은 지금 그 집 자리에 다시 놓음
 pub fn show_all(app: &AppHandle) {
     app.state::<AppState>().hidden.store(false, Ordering::Relaxed);
     let _ = app.state::<AppState>().menu.toggle.set_text(toggle_label(false));
-    if app.state::<AppState>().housed.load(Ordering::Relaxed) {
-        crate::house::show_in_corner(app);
-    }
+    crate::house::show_occupied(app);
     for w in own_windows(app).into_iter().chain(guest_windows(app)).chain(effect_windows(app)) {
         crate::overlay::show_quietly(&w);
     }
@@ -1117,7 +1119,7 @@ fn toggle_windows(app: &AppHandle) {
         app.state::<AppState>().hidden.store(true, Ordering::Relaxed);
         let _ = app.state::<AppState>().menu.toggle.set_text(toggle_label(true));
         // 집은 동물이 달려가는 동안에도 보임
-        for w in own_windows(app).into_iter().chain(app.get_webview_window(crate::house::LABEL)).chain(guest_windows(app)).chain(effect_windows(app)) {
+        for w in own_windows(app).into_iter().chain(crate::house::windows(app)).chain(guest_windows(app)).chain(effect_windows(app)) {
             crate::overlay::hide_quietly(&w);
         }
     }
@@ -1158,6 +1160,7 @@ pub fn build(app: &AppHandle, pets: &[PetEntry], favorite: &FavoriteFood, housed
     let fav_hand = favs.pop().expect("hand favorite");
     let feed = Submenu::with_items(app, "🍚 밥 주기", true, &[&hand_mode, &auto_mode, &PredefinedMenuItem::separator(app)?, &water])?;
     let house = MenuItem::with_id(app, HOUSE_ID, house_label(housed), true, None::<&str>)?;
+    let split_house = MenuItem::with_id(app, SPLIT_HOUSE_ID, "🏘️ 집 따로 짓기", false, None::<&str>)?;
     let weather = CheckMenuItem::with_id(app, WEATHER_ID, "🌨️ 날씨 효과", true, false, None::<&str>)?;
     // ☀️ 실제 날씨는 중계 서버가 30분마다 받아 오는 고른 도시의 날씨 (real_weather.rs) — 게임 루프가 설정으로 체크를 맞춤
     let weather_real = CheckMenuItem::with_id(app, WEATHER_REAL_ID, weather_real_label(Place::default()), true, true, None::<&str>)?;
@@ -1244,6 +1247,7 @@ pub fn build(app: &AppHandle, pets: &[PetEntry], favorite: &FavoriteFood, housed
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&feed)?;
     menu.append(&house)?;
+    menu.append(&split_house)?;
     menu.append(&toggle)?;
     menu.append(&focus)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
@@ -1290,6 +1294,7 @@ pub fn build(app: &AppHandle, pets: &[PetEntry], favorite: &FavoriteFood, housed
             DODGE_ID => send(app, Input::ShowDodge),
             "feed:water" => send(app, Input::Feed { food: Food::Water, label: None }),
             HOUSE_ID => send(app, Input::ToggleHouse),
+            SPLIT_HOUSE_ID => send(app, Input::SplitHouses),
             CURSOR_PLAY_ID => send(app, Input::ToggleCursorPlay),
             TYPING_CHEER_ID => send(app, Input::ToggleTypingCheer),
             TYPING_PERMISSION_ID => open_input_monitoring(),
@@ -1402,6 +1407,7 @@ pub fn build(app: &AppHandle, pets: &[PetEntry], favorite: &FavoriteFood, housed
         menu,
         favorite: [fav_hand, fav_auto],
         house,
+        split_house,
         cursor_play,
         typing_cheer,
         typing_permission,
