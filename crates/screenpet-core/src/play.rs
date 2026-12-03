@@ -117,7 +117,24 @@ pub enum ObjectPlay {
     Vanish { id: u64 },
     /// 🧔 🪨 해그리드의 락 케이크: (x, y)에 이 물건을 새로 놓음 (물리 px — 앱이 물건 수 제한을 지키며 만듦, brain_hagrid.rs)
     Spawn { kind: crate::object::ObjectKind, x: f64, y: f64 },
+    /// 😜 💥 말썽이 폭탄이 (x, 바닥 y)에서 펑: 둘레 reach (물리 px) 안 바닥의 물건이 위로·바깥으로 휙 (blast_velocity → Object::launch — brain_rascal.rs)
+    Blast { x: f64, y: f64, reach: f64 },
 }
+
+/// 💥 펑 둘레의 물건이 날아갈 속도 (물리 px/s): 가운데 (bx)에서 바깥으로, 가까울수록 세게 — 둘레 밖이면 None
+pub fn blast_velocity(bx: f64, by: f64, reach: f64, x: f64, y: f64) -> Option<(f64, f64)> {
+    let (dx, dy) = (x - bx, y - by);
+    if reach <= 0.0 || dx.abs() > reach || dy.abs() > reach {
+        return None;
+    }
+    let k = 1.0 - 0.5 * (dx.abs() / reach);
+    let dir = if dx.abs() > 1.0 { dx.signum() } else { 1.0 };
+    Some((dir * BLAST_VX * k, -BLAST_VY * k))
+}
+
+/// 💥 펑에 날아가는 물건의 가로 · 위 속도 (물리 px/s — 가운데 기준)
+pub const BLAST_VX: f64 = 520.0;
+pub const BLAST_VY: f64 = 1100.0;
 
 /// 위로 rise만큼 솟았다 내려오는 폴짝의 t초째 높이 (secs 동안, 포물선)
 pub fn hop_height(t: f64, secs: f64, rise: f64) -> f64 {
@@ -147,6 +164,17 @@ mod tests {
         assert!((hop_height(0.5, 1.0, 10.0) - 10.0).abs() < 1e-9);
         assert_eq!(hop_height(1.0, 1.0, 10.0), 0.0);
         assert_eq!(hop_height(1.5, 1.0, 10.0), 0.0);
+    }
+
+    /// 💥 펑 둘레 안의 물건만 바깥·위로 날아가고 가까울수록 셈
+    #[test]
+    fn a_blast_throws_nearby_objects_outward_and_up() {
+        let (vx, vy) = blast_velocity(500.0, 900.0, 200.0, 560.0, 900.0).unwrap();
+        assert!(vx > 0.0 && vy < 0.0);
+        let (lx, _) = blast_velocity(500.0, 900.0, 200.0, 340.0, 900.0).unwrap();
+        assert!(lx < 0.0 && lx.abs() < vx, "먼 것은 약하게: {lx} vs {vx}");
+        assert!(blast_velocity(500.0, 900.0, 200.0, 760.0, 900.0).is_none());
+        assert!(blast_velocity(500.0, 900.0, 200.0, 500.0, 500.0).is_none());
     }
 
     #[test]

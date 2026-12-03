@@ -60,6 +60,12 @@ pub enum MagicFx {
     Puff { x: f64, y: f64, size: f64, k: f64 },
     /// 🔥 모닥불: 바닥 가운데 (x, y), 장작 폭 size, level = 타오른 몫 0…1 (피울 때 커지고 끌 때 줄어듦 — 덮개 창이 일렁이는 불꽃·튀는 불티를 그림)
     Campfire { x: f64, y: f64, size: f64, level: f64 },
+    /// 😜 💣 만화 폭탄: 가운데 (x, y), 지름 size, fuse = 남은 심지 몫 1…0 (타들어 가며 짧아지고 끝에 불꽃 반짝), t = 손을 떠난 뒤 초 (불꽃 깜박)
+    Bomb { x: f64, y: f64, size: f64, fuse: f64, t: f64 },
+    /// 😜 💥 펑: 바닥 가운데 (x, y), 크기 size, k = 지난 몫 0…1 (연기 뭉게 + 별 + "BOOM" 글자가 커졌다 흐려짐)
+    Boom { x: f64, y: f64, size: f64, k: f64 },
+    /// 😜 💢 화난 표시: 머리 위 (x, y), 크기 size, t = 초 (살짝 들썩)
+    Anger { x: f64, y: f64, size: f64, t: f64 },
 }
 
 impl MagicFx {
@@ -67,7 +73,8 @@ impl MagicFx {
     pub fn anchor(&self) -> (f64, f64) {
         match *self {
             MagicFx::Bolt { from, .. } | MagicFx::Wand { from, .. } | MagicFx::Soul { from, .. } => from,
-            MagicFx::Glow { x, y, .. } | MagicFx::Puff { x, y, .. } | MagicFx::FrostWipe { x, y, .. } => (x, y),
+            MagicFx::Glow { x, y, .. } | MagicFx::Puff { x, y, .. } | MagicFx::FrostWipe { x, y, .. } | MagicFx::Bomb { x, y, .. } | MagicFx::Anger { x, y, .. } => (x, y),
+            MagicFx::Boom { x, y, .. } => (x, y - 1.0),
             MagicFx::Duel { clash, .. } => clash,
             MagicFx::Snake { x, y, .. } | MagicFx::Stag { x, y, .. } | MagicFx::Otter { x, y, .. } | MagicFx::Egg { x, y, .. } | MagicFx::Hatchling { x, y, .. } | MagicFx::Campfire { x, y, .. } => (x, y - 1.0),
             MagicFx::Frost { x, y, inward, .. } => (x + inward.0, y + inward.1),
@@ -121,6 +128,18 @@ impl MagicFx {
                 let (x, y) = at((x, y));
                 MagicFx::Puff { x, y, size: size * scale, k }
             }
+            MagicFx::Bomb { x, y, size, fuse, t } => {
+                let (x, y) = at((x, y));
+                MagicFx::Bomb { x, y, size: size * scale, fuse, t }
+            }
+            MagicFx::Boom { x, y, size, k } => {
+                let (x, y) = at((x, y));
+                MagicFx::Boom { x, y, size: size * scale, k }
+            }
+            MagicFx::Anger { x, y, size, t } => {
+                let (x, y) = at((x, y));
+                MagicFx::Anger { x, y, size: size * scale, t }
+            }
         }
     }
 }
@@ -138,6 +157,13 @@ mod tests {
         assert_eq!(v["from"], serde_json::json!([1.0, 2.0]));
         let s = serde_json::to_value(MagicFx::Frost { x: 0.0, y: 0.0, size: 1.0, inward: (1.0, 1.0), level: 0.5 }).unwrap();
         assert_eq!(s["kind"], "frost");
+        // 😜 말썽이: 폭탄 · 펑 · 화난 표시
+        for (fx, kind) in [(MagicFx::Bomb { x: 1.0, y: 2.0, size: 3.0, fuse: 0.5, t: 0.1 }, "bomb"), (MagicFx::Boom { x: 1.0, y: 2.0, size: 3.0, k: 0.5 }, "boom"),
+            (MagicFx::Anger { x: 1.0, y: 2.0, size: 3.0, t: 0.0 }, "anger")] {
+            assert_eq!(serde_json::to_value(fx).unwrap()["kind"], kind);
+            let m = fx.mapped(|(x, y)| (x * 2.0, y * 2.0), 0.5);
+            assert_eq!(serde_json::to_value(m).unwrap()["size"], 1.5);
+        }
         let h = serde_json::to_value(MagicFx::Hatchling { x: 0.0, y: 0.0, size: 1.0, t: 0.5, len: 5.0, dir: -1.0 }).unwrap();
         assert_eq!((h["kind"].as_str(), h["len"].as_f64()), (Some("hatchling"), Some(5.0)));
         let w = serde_json::to_value(MagicFx::Wand { from: (0.0, 0.0), to: (5.0, 5.0), k: 0.5, size: 3.0 }).unwrap();

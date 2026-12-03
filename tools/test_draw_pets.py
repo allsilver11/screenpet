@@ -137,7 +137,7 @@ def test_rabbit_manifest_keeps_hop_share():
 def test_manifest_house_kind():
     """호박은 귀신의 집, 마법사들은 호그와트 성·나무집 (pet.json house) — 다시 그려도 칸이 남고, 들어 있는 pet.json과 같다. 보통 집은 적지 않는다."""
     import json
-    want = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "xmas",
+    want = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "xmas", "rascal": "xmas",
             "harry": "castle", "hermione": "castle", "hagrid": "castle", "voldemort": "shack", "dementor": "shack"}
     pets = Path(__file__).resolve().parent.parent / "ui" / "pets"
     for d in sorted(p for p in pets.iterdir() if (p / "pet.json").is_file()):
@@ -332,7 +332,7 @@ def _shipped():
 def test_hires_stages_follow_the_on_screen_size():
     """청소년 때 이미 128보다 크게 보이는 동물(stage_size >= 1)만 청소년도 2배, 어른은 모두 2배."""
     shipped = _shipped()
-    assert len(shipped) == 20  # v0.5.5: 곰·꿀벌·강아지 −3, 펭귄 +1, 레서판다 +1, 다람쥐 +1 · v0.6.2: 흐물이 +1 · 거미인간 +1 · v0.7.0: 새·기린·레서판다·유령 −4, 박쥐인간 +1, 슈퍼인간 +1 · v0.7.1: 오리·개구리·보라 공룡·페르시안 −4 · 해리포터·헤르미온느 +2 · 볼드모트·디멘터 +2 · 해그리드 +1 · 무쇠인간 +1
+    assert len(shipped) == 21  # v0.5.5: 곰·꿀벌·강아지 −3, 펭귄 +1, 레서판다 +1, 다람쥐 +1 · v0.6.2: 흐물이 +1 · 거미인간 +1 · v0.7.0: 새·기린·레서판다·유령 −4, 박쥐인간 +1, 슈퍼인간 +1 · v0.7.1: 오리·개구리·보라 공룡·페르시안 −4 · 해리포터·헤르미온느 +2 · 볼드모트·디멘터 +2 · 해그리드 +1 · 무쇠인간 +1 · 말썽이 +1
     assert {pid for pid, m, _ in shipped if m["stage_size"]["teenager"] >= 1} == HIRES_TEENAGER
     for pid, m, _ in shipped:
         assert m["frame_size"] == FRAME

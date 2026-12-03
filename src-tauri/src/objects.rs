@@ -708,6 +708,15 @@ impl Objects {
                 }
                 // 🧔 🪨 락 케이크: 창을 만들려면 앱 핸들이 있어야 해서 게임 루프가 take_spawns로 꺼내 spawn_gift로 만듦
                 Some(ObjectPlay::Spawn { kind, x, y }) => self.spawns.push((kind, x, y)),
+                // 😜 💥 말썽이 폭탄: 둘레 바닥에 놓인 것만 위로·바깥으로 휙 (잡혀 있거나 누가 들고 있거나 날고 있으면 그대로)
+                Some(ObjectPlay::Blast { x, y, reach }) => {
+                    for l in self.live.iter_mut() {
+                        let Some(s) = l.object.spot(l.id) else { continue };
+                        if let Some((vx, vy)) = screenpet_core::play::blast_velocity(x, y, reach, s.x, s.y) {
+                            l.object.launch(vx, vy);
+                        }
+                    }
+                }
                 Some(ObjectPlay::Quake { x, y, owner, reach }) => {
                     for l in self.live.iter_mut() {
                         let near = l.object.spot(l.id).is_some_and(|s| s.owner == owner && (s.y - y).abs() <= screenpet_core::juggle::SAME_LEVEL_PX && (s.x - x).abs() <= reach);

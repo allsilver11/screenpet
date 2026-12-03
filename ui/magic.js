@@ -19,6 +19,9 @@
 //     wand  {from, to, k, size}                  🪄 ⚔️ Expelliarmus에 맞아 날아간 지팡이 — 손 (from)에서 땅 (to)까지 k (0…1)만큼 포물선을 그리며 빙글빙글
 //     glow  {x, y, size, level}                  💡 "Lumos!" 지팡이 끝 불빛 — 하얗게 빛나는 속 + 크게 번지는 따뜻한 빛 (level 0…1 밝기, 살짝 일렁임)
 //     puff  {x, y, size, k}                      🌑 "Nox!" 불이 꺼진 지팡이 끝의 작은 검은 연기 — 덩이 몇 개가 피어올라 커지며 흐려짐 (k 0…1 퍼진 몫)
+//     bomb  {x, y, size, fuse, t}                😜 말썽이의 만화 폭탄 (가운데 x, y — 지름 size) — 까만 공 + 윤기 + 꼭지 + 타들어 가는 심지 (fuse 1…0)와 끝의 반짝 불꽃
+//     boom  {x, y, size, k}                      😜 펑 (바닥 가운데 x, y) — 하얀·노란 연기 뭉게 + 튀는 별 + "BOOM" 글자가 커졌다가 흐려짐 (k 0…1)
+//     anger {x, y, size, t}                      😜 💢 말썽이에게 당한 펫 머리 위 화난 표시 — 빨간 네 갈래 꺾쇠, 살짝 들썩
 // CPU를 아끼는 규칙: 움직이는 효과 (빛줄기·뱀·사슴·흐려짐·펑)가 있는 동안만 requestAnimationFrame. 서리만 있으면 받을 때 한 번만 그림.
 // 한 번에 MG_MAX개까지. 브라우저에서 trail.html?magic=1로 앱 없이 볼 수 있음 (결투·사슴·수달·영혼 줄기·뱀·서리).
 
@@ -31,7 +34,7 @@ const MG_POP_SECS = 0.6;
 const MG_RED = ["rgba(255,70,60,", "rgba(255,200,190,"];
 const MG_GREEN = ["rgba(60,230,90,", "rgba(210,255,200,"];
 const MG_GOLD = ["rgba(255,196,60,", "rgba(255,246,200,"];
-const MG_KINDS = ["bolt", "duel", "snake", "stag", "otter", "soul", "frost", "frost_wipe", "egg", "hatchling", "campfire", "wand", "glow", "puff"];
+const MG_KINDS = ["bolt", "duel", "snake", "stag", "otter", "soul", "frost", "frost_wipe", "egg", "hatchling", "campfire", "wand", "glow", "puff", "bomb", "boom", "anger"];
 
 const mgCanvas = document.getElementById("magic");
 const mgCtx = mgCanvas.getContext("2d");
@@ -61,6 +64,9 @@ function mgOk(f) {
   if (f.kind === "frost") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 5000 && mgPt(f.inward) && f.level > 0;
   if (f.kind === "egg") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.crack);
   if (f.kind === "campfire") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.level);
+  if (f.kind === "bomb") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.fuse) && Number.isFinite(f.t);
+  if (f.kind === "boom") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 4000 && Number.isFinite(f.k);
+  if (f.kind === "anger") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.t);
   if (f.kind === "hatchling") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.t) && f.len > 0;
   return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.alpha);
 }
@@ -796,6 +802,144 @@ function mgPuff(f, t) {
   }
 }
 
+// 😜 💣 만화 폭탄: 까만 공 (윤기 한 줄) + 회색 꼭지 + 휜 심지 (fuse만큼 남음) + 끝의 반짝 불꽃 (깜박)
+function mgBomb(f, t) {
+  const r = f.size / 2;
+  const fuse = Math.max(0, Math.min(1, f.fuse));
+  mgCtx.save();
+  mgCtx.lineCap = "round";
+  // 심지: 꼭지에서 위·오른쪽으로 휜 줄
+  const cx = f.x + r * 0.45;
+  const cy = f.y - r * 0.85;
+  const ex = cx + r * 0.5 * (0.4 + 0.6 * fuse);
+  const ey = cy - r * 1.0 * (0.3 + 0.7 * fuse);
+  mgCtx.strokeStyle = "#c4a878";
+  mgCtx.lineWidth = Math.max(1.5, r * 0.16);
+  mgCtx.beginPath();
+  mgCtx.moveTo(cx, cy);
+  mgCtx.quadraticCurveTo(cx + r * 0.55, cy - r * 0.2, ex, ey);
+  mgCtx.stroke();
+  // 몸
+  mgCtx.fillStyle = "#282830";
+  mgCtx.strokeStyle = "#101014";
+  mgCtx.lineWidth = Math.max(1, r * 0.1);
+  mgCtx.beginPath();
+  mgCtx.arc(f.x, f.y, r, 0, Math.PI * 2);
+  mgCtx.fill();
+  mgCtx.stroke();
+  mgCtx.strokeStyle = "rgba(170,175,195,0.9)";
+  mgCtx.lineWidth = Math.max(1, r * 0.16);
+  mgCtx.beginPath();
+  mgCtx.arc(f.x, f.y, r * 0.62, Math.PI * 1.1, Math.PI * 1.4);
+  mgCtx.stroke();
+  // 꼭지
+  mgCtx.fillStyle = "#9696a2";
+  mgCtx.beginPath();
+  mgCtx.ellipse(cx, cy, r * 0.3, r * 0.22, -0.5, 0, Math.PI * 2);
+  mgCtx.fill();
+  // 불꽃: 노랑 별 + 주황 속 (깜박)
+  const s = r * (0.45 + 0.15 * Math.sin(t * 30 + f.t * 7));
+  mgCtx.strokeStyle = "#ffd640";
+  mgCtx.lineWidth = Math.max(1, r * 0.12);
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 4 + t * 6;
+    mgCtx.beginPath();
+    mgCtx.moveTo(ex - Math.cos(a) * s, ey - Math.sin(a) * s);
+    mgCtx.lineTo(ex + Math.cos(a) * s, ey + Math.sin(a) * s);
+    mgCtx.stroke();
+  }
+  mgCtx.fillStyle = "#ff7828";
+  mgCtx.beginPath();
+  mgCtx.arc(ex, ey, s * 0.4, 0, Math.PI * 2);
+  mgCtx.fill();
+  mgCtx.restore();
+}
+
+// 😜 💥 펑: 연기 뭉게 (커지며 흐려짐) + 노란 섬광 + 튀어 나가는 별 + "BOOM" 글자 (톡 커졌다 흐려짐)
+function mgBoom(f, t) {
+  const k = Math.max(0, Math.min(1, f.k));
+  const fade = 1 - k;
+  if (fade <= 0) return;
+  const s = f.size;
+  const cy = f.y - s * 0.3;
+  mgCtx.save();
+  // 섬광 (처음 잠깐)
+  if (k < 0.35) {
+    const g = mgCtx.createRadialGradient(f.x, cy, 0, f.x, cy, s * 0.7);
+    g.addColorStop(0, `rgba(255,250,200,${0.9 * (1 - k / 0.35)})`);
+    g.addColorStop(1, "rgba(255,200,80,0)");
+    mgCtx.fillStyle = g;
+    mgCtx.beginPath();
+    mgCtx.arc(f.x, cy, s * 0.7, 0, Math.PI * 2);
+    mgCtx.fill();
+  }
+  // 연기 뭉게 일곱
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const d = s * (0.12 + 0.3 * Math.sqrt(k));
+    const r = s * (0.16 + 0.14 * k) * (0.85 + 0.15 * ((i * 37) % 3));
+    mgCtx.fillStyle = i % 2 ? `rgba(255,236,170,${0.85 * fade})` : `rgba(245,245,250,${0.9 * fade})`;
+    mgCtx.beginPath();
+    mgCtx.arc(f.x + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7 - s * 0.15 * k, r, 0, Math.PI * 2);
+    mgCtx.fill();
+  }
+  // 튀는 별
+  mgCtx.fillStyle = `rgba(255,214,64,${fade})`;
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i - 2) * 0.6;
+    const d = s * (0.3 + 0.55 * k);
+    mgStar(f.x + Math.cos(a) * d, cy + Math.sin(a) * d, s * 0.07);
+  }
+  // BOOM 글자
+  const fs = Math.round(s * (0.22 + 0.12 * Math.min(1, k * 4)));
+  mgCtx.font = `900 ${fs}px "Arial Black", Arial, sans-serif`;
+  mgCtx.textAlign = "center";
+  mgCtx.textBaseline = "middle";
+  mgCtx.lineJoin = "round";
+  mgCtx.lineWidth = Math.max(2, fs * 0.16);
+  mgCtx.strokeStyle = `rgba(90,30,20,${fade})`;
+  mgCtx.strokeText("BOOM", f.x, cy - s * 0.05);
+  mgCtx.fillStyle = `rgba(255,120,40,${fade})`;
+  mgCtx.fillText("BOOM", f.x, cy - s * 0.05);
+  mgCtx.restore();
+}
+
+// 다섯 갈래 별 하나 (가운데 x, y — 반지름 r)
+function mgStar(x, y, r) {
+  mgCtx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    if (i === 0) mgCtx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    else mgCtx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  mgCtx.closePath();
+  mgCtx.fill();
+}
+
+// 😜 💢 화난 표시: 가운데를 비운 빨간 네 갈래 꺾쇠 (흰 테두리), 살짝 들썩
+function mgAnger(f, t) {
+  const s = f.size * (1 + 0.08 * Math.sin(f.t * 9));
+  const x = f.x;
+  const y = f.y - f.size * 0.08 * Math.abs(Math.sin(f.t * 4.5));
+  mgCtx.save();
+  mgCtx.lineCap = "round";
+  mgCtx.lineJoin = "round";
+  for (const [col, w] of [["rgba(255,255,255,0.95)", 0.34], ["#e0302e", 0.18]]) {
+    mgCtx.strokeStyle = col;
+    mgCtx.lineWidth = Math.max(1.5, s * w);
+    for (let q = 0; q < 4; q++) {
+      const sx = q % 2 ? 1 : -1;
+      const sy = q < 2 ? -1 : 1;
+      mgCtx.beginPath();
+      mgCtx.moveTo(x + sx * s * 0.18, y + sy * s * 0.5);
+      mgCtx.quadraticCurveTo(x + sx * s * 0.2, y + sy * s * 0.2, x + sx * s * 0.5, y + sy * s * 0.18);
+      mgCtx.stroke();
+    }
+  }
+  mgCtx.restore();
+}
+
 function mgDraw(f, t) {
   if (f.kind === "bolt") mgBeam(f.from, f.to, f.width, mgColor(f.color), t, 1);
   else if (f.kind === "duel") mgDuel(f, t);
@@ -811,6 +955,9 @@ function mgDraw(f, t) {
   else if (f.kind === "wand") mgWand(f);
   else if (f.kind === "glow") mgGlow(f, t);
   else if (f.kind === "puff") mgPuff(f, t);
+  else if (f.kind === "bomb") mgBomb(f, t);
+  else if (f.kind === "boom") mgBoom(f, t);
+  else if (f.kind === "anger") mgAnger(f, t);
 }
 
 // 한 프레임: 서리 → 서리 닦은 자리 → 뱀 → 영혼 줄기 → 빛줄기·사슴·수달 순으로, 흐려지는 빛줄기·펑까지. 움직이는 것이 남았으면 다음 프레임
@@ -821,7 +968,7 @@ function drawMagic() {
   mgGhosts = mgGhosts.filter((g) => (now - g.born) / 1000 < MG_FADE);
   mgPops = mgPops.filter((p) => (now - p.born) / 1000 < MG_POP_SECS);
   mgCtx.clearRect(0, 0, mgCanvas.width, mgCanvas.height);
-  for (const kind of ["frost", "frost_wipe", "campfire", "snake", "egg", "hatchling", "wand", "soul", "bolt", "duel", "stag", "otter", "glow", "puff"]) for (const f of mgFx) if (f.kind === kind) mgDraw(f, t);
+  for (const kind of ["frost", "frost_wipe", "campfire", "snake", "egg", "hatchling", "wand", "soul", "bolt", "duel", "stag", "otter", "glow", "puff", "bomb", "boom", "anger"]) for (const f of mgFx) if (f.kind === kind) mgDraw(f, t);
   for (const g of mgGhosts) mgBeam(g.fx.from, g.fx.to, g.fx.width, mgColor(g.fx.color), t, 1 - (now - g.born) / 1000 / MG_FADE);
   for (const p of mgPops) mgPop(p, (now - p.born) / 1000 / MG_POP_SECS);
   if (mgMoving()) mgFrame = requestAnimationFrame(drawMagic);
@@ -872,6 +1019,9 @@ if (window.__TAURI__) {
       { kind: "glow", x: W * 0.4, y: H * 0.6, size: 110, level: 1 },
       { kind: "puff", x: W * 0.5, y: H * 0.6, size: 50, k: (t % 1.5) / 1.5 },
       { kind: "wand", from: [W * 0.85, H * 0.55], to: [W * 0.92, H * 0.68], k: (t % 2) / 2, size: 40 },
+      { kind: "bomb", x: W * 0.3, y: H * 0.45, size: 34, fuse: 1 - ((t % 3) / 3), t },
+      { kind: "boom", x: W * 0.7, y: H * 0.95, size: 170, k: (t % 1.2) / 1.2 },
+      { kind: "anger", x: W * 0.5, y: H * 0.3, size: 30, t },
     ]);
     requestAnimationFrame(demo);
   };

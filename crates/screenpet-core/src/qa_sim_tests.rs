@@ -221,6 +221,9 @@ fn fx_allowed(fx: &MagicFx, c: &PetConfig) -> bool {
         MagicFx::Snake { .. } => c.dark_lord,
         MagicFx::Egg { .. } | MagicFx::Hatchling { .. } | MagicFx::Campfire { .. } => c.gamekeeper,
         MagicFx::Bolt { .. } | MagicFx::Duel { .. } | MagicFx::Wand { .. } | MagicFx::Glow { .. } | MagicFx::Puff { .. } => !c.spells.is_empty() || c.dark_lord,
+        // 😜 폭탄·펑은 말썽이만, 💢 화난 표시는 당한 펫 누구나
+        MagicFx::Bomb { .. } | MagicFx::Boom { .. } => c.prankster,
+        MagicFx::Anger { .. } => true,
     }
 }
 
@@ -812,6 +815,14 @@ impl Run {
                 }
                 Some(ObjectPlay::Vanish { id }) => self.objects.retain(|l| !(l.id == id && l.object.spot(l.id).is_some())),
                 Some(ObjectPlay::Spawn { kind, x, y }) => spawns.push((kind, x, y)),
+                Some(ObjectPlay::Blast { x, y, reach }) => {
+                    for l in self.objects.iter_mut() {
+                        let Some(s) = l.object.spot(l.id) else { continue };
+                        if let Some((vx, vy)) = crate::play::blast_velocity(x, y, reach, s.x, s.y) {
+                            l.object.launch(vx, vy);
+                        }
+                    }
+                }
                 Some(ObjectPlay::Quake { x, y, owner, reach }) => {
                     for l in self.objects.iter_mut() {
                         let near = l.object.spot(l.id).is_some_and(|s| s.owner == owner && (s.y - y).abs() <= crate::juggle::SAME_LEVEL_PX && (s.x - x).abs() <= reach);

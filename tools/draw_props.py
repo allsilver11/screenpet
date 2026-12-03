@@ -462,6 +462,18 @@ def hand_battery(img):
         tiny_face(img, 64, 78, 0.7)
 
 
+PIZZA_CRUST, PIZZA_CHEESE, PIZZA_PEP = (222, 156, 78), (255, 210, 90), (204, 58, 48)
+
+
+def hand_pizza(img):
+    """😜 말썽이가 좋아하는 피자 한 조각 — 끝이 아래로 향한 세모 (노란 치즈 + 빨간 페퍼로니 셋), 위에 구운 끝, 작은 얼굴."""
+    with xf(sx=0.84, sy=0.84, pivot=(64, 64)):
+        blob(img, [T((49, 47), (79, 47), (64, 86))], PIZZA_CHEESE, r=1.4, line=1.0,
+             marks=[([C(58, 55, 2.8), C(70, 56, 2.6), C(64, 69, 2.4)], PIZZA_PEP)])
+        blob(img, [L([(49, 46), (79, 46)], 6.0)], PIZZA_CRUST, r=0.8, line=1.0, marks=[([L([(52, 44.5), (76, 44.5)], 1.2)], mix(PIZZA_CRUST, WHITE, 0.4))])
+        tiny_face(img, 64, 61, 0.55)
+
+
 # 손에 든 음식 (앱 메뉴 순서와 같다)
 HAND_DRAW = {"hand_meal": hand_meal, "hand_cookie": hand_cookie, "hand_fish": hand_fish,
              "hand_carrot": hand_carrot, "hand_fly": hand_fly,
@@ -473,7 +485,8 @@ HAND_DRAW = {"hand_meal": hand_meal, "hand_cookie": hand_cookie, "hand_fish": ha
              "hand_shrimp": hand_shrimp,  # 펭귄 🦐
              "hand_special": hand_special,  # 특식 🍱
              "hand_broom": hand_broom,  # 🧹 빗자루 (음식은 아니지만 커서를 따라다닌다)
-             "hand_battery": hand_battery}  # 🛡️ 무쇠인간 🔋
+             "hand_battery": hand_battery,  # 🛡️ 무쇠인간 🔋
+             "hand_pizza": hand_pizza}  # 😜 말썽이 🍕
 HAND_NAMES = tuple(HAND_DRAW)
 
 

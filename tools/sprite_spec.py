@@ -153,6 +153,12 @@ OPTIONAL_ANIMS = [
     # 🛡️ 무쇠인간 (코어 Special::SuitUp): 🪖 투구 장착 — 맨얼굴 → 빨간 반쪽 투구 둘이 양옆에서 미끄러져 와 → 착 닫힘 → 렌즈 켜짐
     # (앞모습, 4칸 한 번, 마지막 칸 유지). 🚀 제트팩 날기는 🦸 슈퍼인간의 fly·fly_fast·fly_flip·hover를 그대로 씀
     ("suit_up", 4, 4, False, True),
+    # 😜 말썽이 (코어 brain_rascal.rs): 👊 까치발로 살금살금 (어깨 움츠리고 4칸) · 주먹으로 콕 (한 번 — 둘째 칸에 콕) ·
+    # 💣 후드 주머니에서 폭탄을 꺼내 → 뒤로 젖혔다가 → 휙 던짐 (한 번, 셋째 칸에 손을 뗌 — 폭탄은 앱 덮개 창) · 😆 배를 잡고 깔깔 (2칸 반복)
+    ("sneak", 4, 6, True, False),
+    ("poke", 2, 4, False, False),
+    ("toss", 3, 4, False, False),
+    ("laugh", 2, 5, True, False),
 ]
 
 # 말풍선 대사 (spec §2.6) — 먹이·성장 대사(hungry/full/level_up)는 모두 같다
@@ -246,6 +252,10 @@ SPEECH = {
               "uh_huh": ["Uh-huh.", "Go on.", "Not bad, kid.", "Hmm. Nice.", "Beep. Listening."],
               "not_now": ["Not now, kid.", "Busy!", "Later, kid!", "Jets on, bye!"],
               **_CARE_SPEECH},
+    # 😜 말썽이: 💣 폭탄 heads_up (펑 하면 hehe) · 👊 콕 bonk · 달아남 catch_me (코어 Speech) — 짧은 영어만
+    "rascal": {"chatter": ["hehe!", "boom!", "catch me!", "oopsie!"], "tickle": ["hehehe!", "stop it!"], "grumpy": ["nuh-uh!"],
+               "heads_up": ["heads up!", "hehe!", "special delivery!"], "hehe": ["hehe!", "hehehe!", "gotcha!"], "bonk": ["bonk!", "boop!"],
+               "catch_me": ["catch me!", "can't catch me!", "nyah nyah!"], **_CARE_SPEECH},
     "dementor": {"chatter": ["hhhhh...", "...", "hhhh"], "tickle": ["hhh?"], "grumpy": ["HHHH!"], "repelled": ["hsss!", "HHH!"],
                  **_CARE_SPEECH},
     **{pid: dict(_DINO_SPEECH) for pid in ("dino_yellow", "dino_green")},
@@ -255,7 +265,7 @@ DEFAULT_SPEECH = {"chatter": ["♪"], "tickle": ["hehe!"], "grumpy": ["hmph!"], 
 # 성격 (pet.json personality) — 없는 동물은 적지 않는다
 PERSONALITY = {"cat": "aloof", "squirrel": "playful", "pumpkin": "playful",
                "penguin": "playful", "heumul": "playful", "spider": "playful", "bat": "playful", "super": "playful", "musoe": "playful", "harry": "playful", "hermione": "friendly",
-               "voldemort": "playful", "hagrid": "friendly",
+               "voldemort": "playful", "hagrid": "friendly", "rascal": "playful",
                "rudolph": "friendly", "santa": "friendly", "snowman": "playful",
                "dino_yellow": "playful", "dino_green": "friendly"}
 
@@ -263,7 +273,7 @@ PERSONALITY = {"cat": "aloof", "squirrel": "playful", "pumpkin": "playful",
 LOCOMOTION = {"dementor": "fly"}
 
 # 사는 집 그림 (pet.json house) — 보통 집은 적지 않는다. 앱 ui/house/<house>_<stage>.png
-HOUSE = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "xmas",
+HOUSE = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "xmas", "rascal": "xmas",
          # 🏰 호그와트 성 (해리·헤르미온느·해그리드) · 🏚️ 쓰러져 가는 나무집 (볼드모트·디멘터)
          "harry": "castle", "hermione": "castle", "hagrid": "castle", "voldemort": "shack", "dementor": "shack"}
 
@@ -289,11 +299,11 @@ ENERGETIC = {"heumul"}
 RIGGING = {"heumul"}
 
 # 바닥의 물건·똥을 주워 머리 위로 들고 던지는 동물 (pet.json juggler — 코어 State::Juggle, 그림은 lift·hold·carry·throw·strain·present·slump)
-JUGGLER = {"heumul", "bat", "super", "musoe", "harry", "hermione", "voldemort", "hagrid"}  # 💪 영웅 셋 · 😜 흐물이 장난을 받은 마법사 넷
+JUGGLER = {"heumul", "bat", "super", "musoe", "harry", "hermione", "voldemort", "hagrid", "rascal"}  # 💪 영웅 셋 · 😜 흐물이 장난을 받은 마법사 넷 · 말썽이
 
 # 😜 흐물이 장난을 나눠 받은 동물 (pet.json pranks — 코어 PetManifest::hoists·hides): 🙆 hoist 다른 펫 번쩍 들기 (juggle 그림) ·
 # 🫣 hide 창 뒤 숨바꼭질 (peek 그림 — draw_pets.peek_from이 두리번 칸으로 만듦). 흐물이는 antics로 이미 다 함
-PRANKS = {pid: ["hoist", "hide"] for pid in ("bat", "super", "musoe", "harry", "hermione", "voldemort", "hagrid")}
+PRANKS = {pid: ["hoist", "hide"] for pid in ("bat", "super", "musoe", "harry", "hermione", "voldemort", "hagrid", "rascal")}
 
 # 작업표시줄(Dock)에서 열린 앱 아이콘 장난감을 끌어내 놀다가 도로 넣는 동물 (pet.json taskbar_play — 코어 brain_taskbar.rs, 그림은 yank·stuff)
 TASKBAR_PLAY = {"heumul"}
@@ -348,6 +358,10 @@ BAG_CLEANER = {"hermione"}
 # (pet.json gamekeeper — 코어 brain_hagrid.rs, 그림 HAGRID_ANIMS)
 GAMEKEEPER = {"hagrid"}
 
+# 😜 말썽이: 💣 만화 폭탄으로 곁의 펫을 휙 날리고 (💫 어질어질 → 💢 째려봄) · 👊 등 뒤에서 콕 찌르고 도망 (찔린 펫이 쫓아옴)
+# (pet.json prankster — 코어 brain_rascal.rs, 그림 RASCAL_ANIMS)
+PRANKSTER = {"rascal"}
+
 # 🎨 몸 색을 고를 수 있는 동물 (pet.json tint + ink_<stage>.png 잉크 자리 — 앱이 그 자리만 고른 색으로 덮는다, ui/main.js)
 TINTABLE = {"heumul"}
 
@@ -373,6 +387,7 @@ FAVORITE_FOOD = {
     "voldemort": {"emoji": "🐟", "name": "생선"},
     "dementor": {"emoji": "🍧", "name": "빙수"},
     "hagrid": {"emoji": "🍉", "name": "수박"},
+    "rascal": {"emoji": "🍕", "name": "피자"},
 }
 
 

@@ -144,6 +144,16 @@
   `hug` 가슴 앞에 두 손을 모아 안기 · `hug_walk` 안고 걷기 · `pat` 허리 숙여 쓰담 (하트) · `egg` 바닥에 앉아 두 손을 오므림 (알·아기 용은 덮개 창 `ui/magic.js`) ·
   `offer` 코트에서 락 케이크를 꺼내 → 내밀고 → 쪼그려 내려놓기 (한 번 — 바닥의 돌은 앱의 물건).
 
+## 말썽이 (장난꾸러기 꼬마 — 마법사 몸)
+
+- 그림은 `tools/draw_wizard.py` (마법사 공통 몸) + `tools/draw_rascal.py` (생김새 Look·말썽이 동작 — `SPECIES["rascal"]`, `python tools/draw_rascal.py` →
+  미리보기 `tools/preview/stages_rascal.png`·`climb_rascal.png`·`wizard_rascal.png`). 우리만의 그림: 초록 털모자 (빨간 접은 단·가운데 줄·방울), 단 아래 삐죽한
+  짙은 갈색 머리, 주근깨, 코 반창고, 한쪽만 올라간 웃음 (입 `smirk`), 주황 후드티 (로브 길이 0 — `Look.dims robe`, 아래로 반바지가 보임 `Look.shorts`), 파란 반바지,
+  빨간 운동화 (`Look.shoe`·흰 밑창 `Look.sole`), 뒷주머니 새총 (`Look.back_prop` — 옆모습은 몸 뒤, 뒷모습은 엉덩이 위, 머리·팔 아래). 지팡이 없음 (`Look.prop`이 빈 자리).
+- pet.json `prankster` (코어 brain_rascal.rs — `RASCAL_ANIMS`가 다 있어야, `is_prankster()`), 크리스마스 벽돌집, 🍕 피자 (`hand_pizza`), stage_size 0.85.
+- 특기 동작 (`RASCAL_ANIMS`): `sneak` 까치발 살금살금 (4칸) · `poke` 주먹 콕 (2칸 한 번) · `toss` 후드에서 폭탄 꺼냄 → 젖힘 → 휙 (3칸 한 번, 셋째 칸에 손을 뗌 —
+  날아가는 폭탄·펑·💢는 덮개 창 `ui/magic.js` bomb·boom·anger) · `laugh` 배 잡고 깔깔 (2칸 반복).
+
 ## 거미인간 (줄을 쏘는 꼬마 영웅)
 - 그림은 `tools/draw_spider.py` (draw_pets 엔진, 모든 동작이 자기 포즈 — `SPECIES["spider"]`에 등록, `python tools/draw_pets.py`도 함께 만든다. 거미인간만: `python tools/draw_spider.py` → 미리보기 `tools/preview/stages_spider.png`·`climb_spider.png`).
 - `pet.json`: `"web_slinger": true` (코어 `PetManifest::slings_webs` — `WEB_ANIMS` 다섯이 다 있어야), `"personality": "playful"`, 좋아하는 음식 🪰 파리, `stage_size` 모든 단계 0.85, 대사 `thwip`·`web`·`web_swing`·`hero_land`·`gotcha`·`yeet` (짧은 영어). 선택 동작: `climb`·`slide`·`lookup` + `shoot`·`web_swing`·`hero_land`·`web_pull`·`web_whirl`.

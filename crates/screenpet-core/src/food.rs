@@ -106,6 +106,8 @@ pub fn hand_icon(food: Food, pet_id: &str) -> &'static str {
             "dementor" => "hand_shaved_ice",
             // 🧔 해그리드는 큰 몸에 큰 수박
             "hagrid" => "hand_watermelon",
+            // 😜 말썽이는 피자 한 조각
+            "rascal" => "hand_pizza",
             "dino_yellow" => "hand_watermelon",
             "dino_green" => "hand_broccoli",
             "snowman" => "hand_shaved_ice",
@@ -227,6 +229,7 @@ mod tests {
         assert_eq!(hand_icon(Food::Favorite, "bat"), "hand_apple");
         assert_eq!(hand_icon(Food::Favorite, "super"), "hand_milk");
         assert_eq!(hand_icon(Food::Favorite, "musoe"), "hand_battery");
+        assert_eq!(hand_icon(Food::Favorite, "rascal"), "hand_pizza");
         assert_eq!((hand_icon(Food::Favorite, "harry"), hand_icon(Food::Favorite, "hermione")), ("hand_candy", "hand_apple"));
         assert_eq!((hand_icon(Food::Favorite, "voldemort"), hand_icon(Food::Favorite, "dementor")), ("hand_fish", "hand_shaved_ice"));
         assert_eq!(hand_icon(Food::Favorite, "hagrid"), "hand_watermelon");

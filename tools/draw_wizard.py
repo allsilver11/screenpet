@@ -1,7 +1,8 @@
 """마법사 🧙 공통 몸 — 검은 로브에 그리핀도르 목도리를 두르고 지팡이를 든 사람 모양 꼬마 (해리포터·헤르미온느·볼드모트).
 뼈대·IK는 슈퍼인간(draw_super)·박쥐인간·거미인간과 같은 틀이고, 부품마다 자기 외곽선을 두른 두 발 꼬마 — 팔다리는 관절을 IK로 굽힌다.
 종마다 다른 것 (머리 모양·안경·흉터·피부·지팡이 색·배고플 때 생각하는 음식·로브 색·목도리 유무·눈 색·볼)은 Look으로 받는다
-(draw_harry.py·draw_hermione.py·draw_voldemort.py·draw_hagrid.py — 해그리드는 Look.dims로 덩치·Look.beard 수염·Look.prop 우산까지).
+(draw_harry.py·draw_hermione.py·draw_voldemort.py·draw_hagrid.py — 해그리드는 Look.dims로 덩치·Look.beard 수염·Look.prop 우산까지,
+draw_rascal.py 😜 말썽이는 로브 대신 짧은 후드티 (Look.dims robe)·반바지 (Look.shorts)·운동화 (Look.shoe·sole)·뒷주머니 새총 (Look.back_prop), 지팡이 없음).
 
 생김새: 큰 머리 (키의 45% 남짓) + 작은 몸 + 짧은 팔다리 둘씩. 살색 얼굴 (draw_pets 단계 눈).
         몸: 검은 로브 (소매 끝까지 — 손은 맨손, 아랫단이 정강이까지 퍼지고 펄럭일 땐 진홍 안감), 앞섶 사이로 회색 스웨터,
@@ -88,6 +89,11 @@ class Look:
     prop: Callable = None  # prop(hand, a, length) → (Part, 끝 자리) — 지팡이 대신 든 것 (해그리드 분홍 우산)
     eye_swap: dict = field(default_factory=dict)  # 눈 종류 바꿔치기 (볼드모트: 웃는 ^^ 눈 → 붉은 눈) — 비면 그대로
     mouth_swap: dict = field(default_factory=dict)  # 입 종류 바꿔치기 (볼드모트: 웃는 입 → 일자·비웃음) — 비면 그대로
+    shoe: tuple = SHOE  # 신발 (가까운 쪽 · 먼 쪽) — 말썽이는 빨간 운동화
+    shoe_far: tuple = SHOE_FAR
+    sole: tuple = None  # 운동화 밑창 줄 색 (None이면 없음 — 구두)
+    shorts: bool = False  # 반바지: 무릎 아래는 맨다리 (살색)
+    back_prop: Callable = None  # back_prop(view_, hx0, waist, bottom, tw) → 엉덩이 뒷주머니에 꽂힌 것 Part 또는 None (말썽이 새총)
 
 
 _LOOK = {}  # 지금 그리는 종의 Look (poses_for가 칸마다 바꿈)
@@ -134,12 +140,16 @@ def wave_line(a, b, n, depth, up):
     return pts
 
 
-def limb(root, end, ln, w, color, end_col, prefer, *, shoe=False, toe=0.0, open_hand=False, point=False):
+def limb(root, end, ln, w, color, end_col, prefer, *, shoe=False, toe=0.0, open_hand=False, point=False, lower=None, sole=None):
     """팔 또는 다리 한 짝 (자기 외곽선): 마디 둘 + 끝은 까만 구두 (옆모습은 코가 앞으로) 또는 살색 맨손 (동글 주먹).
-    open_hand: 손바닥을 펴 손가락 셋 · point: 발끝을 아래로 (빗자루에 앉아 다리가 늘어질 때)."""
+    open_hand: 손바닥을 펴 손가락 셋 · point: 발끝을 아래로 (빗자루에 앉아 다리가 늘어질 때) ·
+    lower: 무릎 조금 위부터 끝까지 이 색 (반바지 아래 맨다리) · sole: 신발 밑창 줄 색 (운동화)."""
     j = ik(root, end, ln, prefer)
     shapes_ = [L([root, j, end], w)]
     marks = []
+    if lower is not None:
+        hem = (root[0] + (j[0] - root[0]) * 0.92, root[1] + (j[1] - root[1]) * 0.92)
+        marks.append(([L([hem, j, end], w * 1.6)], lower))
     if shoe:
         x, y = end
         if point:
@@ -154,6 +164,8 @@ def limb(root, end, ln, w, color, end_col, prefer, *, shoe=False, toe=0.0, open_
         if not point:
             gx = x + toe * w * 0.35
             marks.append(([L(dp.arc(gx, y - w * 0.05, w * 0.32, w * 0.2, 200, 260, 5), 1.2)], SHOE_HI))
+            if sole is not None:
+                marks.append(([L([(x - w * 0.62 + min(toe, 0) * w * 0.45, y + w * 0.36), (x + w * 0.62 + max(toe, 0) * w * 0.45, y + w * 0.36)], w * 0.26)], sole))
     else:
         fist = C(end[0], end[1], w * (0.66 if open_hand else 0.6))
         shapes_.append(fist)
@@ -208,6 +220,9 @@ def mouth_ops(kind, cx, cy):
         return [([L(dp.arc(cx, cy + 1.8, 3.2, 2.0, 205, 335, 10), 1.4)], MOUTH)]
     if kind == "pout":
         return [([L(dp.arc(cx, cy + 1.2, 2.0, 1.4, 205, 335, 8), 1.3)], MOUTH)]
+    if kind == "smirk":  # 😜 한쪽만 씩 올라간 장난꾸러기 웃음 + 앞니 하나
+        return [([L([(cx - 3.6, cy - 1.2), (cx - 1.2, cy + 0.6), (cx + 1.6, cy + 0.4), (cx + 3.8, cy - 2.2)], 1.4)], MOUTH),
+                ([L([(cx + 0.2, cy + 0.9), (cx + 0.2, cy + 1.9)], 1.5)], (255, 255, 255))]
     if kind == "chew":
         return [([E(cx - 2.2, cy - 1.3, cx + 2.2, cy + 1.3)], MOUTH)]
     if kind == "o":
@@ -418,8 +433,9 @@ def wizard(*, view_="side", hip=None, rot=0.0, head_rot=0.0, head_d=(0.0, 0.0), 
         for j in range(2):
             far = side_view and j == 0
             end = target(leg_roots[j], legs[j], s["leg"], leg_sides[j])
-            p, _ = limb(leg_roots[j], end, s["leg"], lw, lk.pants_far if far else lk.pants, SHOE_FAR if far else SHOE, leg_pref[j], shoe=True,
-                        toe=(1 if side_view else 0) if view_ != "back" else 0, point=point)
+            bare = (lk.skin_shade if far else lk.skin) if lk.shorts else None
+            p, _ = limb(leg_roots[j], end, s["leg"], lw, lk.pants_far if far else lk.pants, lk.shoe_far if far else lk.shoe, leg_pref[j], shoe=True,
+                        toe=(1 if side_view else 0) if view_ != "back" else 0, point=point, lower=bare, sole=lk.sole)
             leg_parts.append(p)
             end = target(sh_roots[j], arms[j], s["arm"], arm_sides[j])
             p, _ = limb(sh_roots[j], end, s["arm"], aw, lk.robe_far if far else lk.robe, lk.skin_shade if far else lk.skin, arm_pref[j],
@@ -464,7 +480,12 @@ def wizard(*, view_="side", hip=None, rot=0.0, head_rot=0.0, head_d=(0.0, 0.0), 
                     marks.append(([L([(hx0, waist), (hx0 + sway * 0.6, hem_y + 1)], 1.3)], OUT))
                 else:
                     marks.append(([L([(hx0, top + 6), (hx0 + sway * 0.6, hem_y)], 1.1)], lk.robe_far))
+            if lk.shorts:  # 😜 짧은 후드티 아래로 반바지가 보임 (아랫단 줄 + 그 아래 파랑)
+                hem_y = bottom - lw * 0.5
+                marks.append(([T((hx0 - 60, hem_y), (hx0 + 60, hem_y), (hx0 + 60, hem_y + 60), (hx0 - 60, hem_y + 60))], lk.pants))
+                marks.append(([L([(hx0 - 60, hem_y), (hx0 + 60, hem_y)], 1.3)], OUT))
             torso = Part(tshape, lk.robe, marks, outline=True, grow=0)
+            pocket = lk.back_prop(view_, hx0, waist, bottom, tw) if lk.back_prop and view_ != "front" else None
             neck = (hx0 + (1.5 if side_view else 0.0), top)
             band = scarf_band(view_, neck[0], top + 1.0, tw) if lk.scarf else None
             tail = None
@@ -492,6 +513,7 @@ def wizard(*, view_="side", hip=None, rot=0.0, head_rot=0.0, head_d=(0.0, 0.0), 
             beard = lk.beard(view_, hx, hy, hrx, hry) if lk.beard else None
         heads = [head] + ([beard] if beard is not None else [])  # 수염은 머리 위 (팔은 그 위)
         parts = [b() for b in behind]
+        parts += [pocket] if pocket is not None and side_view else []  # 😜 뒷주머니 새총: 옆모습은 몸 뒤로 삐죽
         tail_behind = tail is not None and (view_ == "back" or (side_view and scarf.get("a", -12.0) < -25))
         if side_view:
             parts += [tail] if tail_behind else []
@@ -514,6 +536,7 @@ def wizard(*, view_="side", hip=None, rot=0.0, head_rot=0.0, head_d=(0.0, 0.0), 
             if view_ == "back":
                 arms_front = False
             parts += leg_parts + [torso]
+            parts += [pocket] if pocket is not None else []  # 😜 뒷모습: 엉덩이 주머니에 꽂힌 새총이 그대로 보임 (팔·머리 아래)
             parts += [tail] if tail is not None and view_ == "back" else []
             parts += [band]
             parts += [tail] if tail is not None and view_ == "front" else []
@@ -801,7 +824,7 @@ def wz_roll(sp, i):
             body = Part([C(cx - 4, cy + 7, 21.0)], lk.robe, [([T(*wave_line((cx + 16, cy + 22), (cx - 24, cy + 22), 2, 3.0, (0, -1)),
                                                               (cx - 26, cy + 34), (cx + 18, cy + 34))], lk.robe_in)], outline=True, grow=0)
             knee = Part([E(cx + 2, cy + 6, cx + 28, cy + 24)], lk.pants, outline=True, grow=0)
-            shoe = Part([E(cx - 2, cy + 19, cx + 16, cy + 29)], SHOE, outline=True, grow=0)
+            shoe = Part([E(cx - 2, cy + 19, cx + 16, cy + 29)], lk.shoe, outline=True, grow=0)
             hand = Part([C(cx + 22, cy + 15, 5.0)], lk.skin, outline=True, grow=0)
             band = Part([E(cx - 8, cy + 6, cx + 20, cy + 14)], SCARF, [([L([(cx + 2, cy + 4), (cx + 3, cy + 16)], 1.8)], SCARF_GOLD)], outline=True, grow=0)
             hs_, sp_, hm = lk.hair("side", hx, hy, hrx, hry, 3.0)

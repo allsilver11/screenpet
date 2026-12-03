@@ -81,6 +81,28 @@ def test_campfire_flickers_and_is_checked(run):
     assert run["out_glow"] == 0 and run["out_rects"] >= 2
 
 
+def test_rascal_bomb_boom_and_anger_mark_animate_and_are_checked(run):
+    """😜 말썽이: 💣 폭탄·💥 펑 (BOOM 글자·섬광)·💢 화난 표시 — 이상한 값은 버리고, 있는 동안 프레임을 돌리며 그림. 다 지난 펑은 글자 없음."""
+    assert run["rascal_filtered"] == 3
+    assert run["rascal_frames"] == 10 and run["rascal_text"] >= 10 and run["rascal_curves"] >= 10 * (1 + 8) and run["rascal_flash"] >= 10
+    assert run["boom_done_text"] == 0
+
+
+def test_rascal_speech_defaults_and_help_line():
+    """😜 새 말풍선 키마다 기본 짧은 영어 대사 (ui/main.js EXTRA_SPEECH — 코어 Speech와 같은 이름), 도움말에 말썽이 한 줄 (해요체)."""
+    enum = BRAIN[BRAIN.index("pub enum Speech {") :]
+    enum = enum[: enum.index("\n}")]
+    extra = MAIN[MAIN.index("const EXTRA_SPEECH = {") :]
+    extra = extra[: extra.index("\n};")]
+    for v, key in (("HeadsUp", "heads_up"), ("Bonk", "bonk"), ("CatchMe", "catch_me"), ("Grr", "grr")):
+        assert re.search(rf"^\s{{4}}{v},", enum, re.M), v
+        assert re.search(rf"\b{key}: \[\"", extra), key
+    assert 'rascal: ["' in MAIN
+    help_html = (UI / "help.html").read_text(encoding="utf-8")
+    r = next(li for li in help_html.split("<li>") if li.startswith("😜 말썽이"))
+    assert all(w in r for w in ("털모자", "폭탄", "BOOM", "어질어질", "bonk!", "catch me!", "hey!", "grr!", "피자")) and r.rstrip().endswith("요.</li>")
+
+
 def test_dark_speech_defaults_and_help_lines():
     """🐍👻 새 말풍선 키마다 기본 영어 대사 (ui/main.js EXTRA_SPEECH — 코어 Speech와 같은 이름), 도움말에 볼드모트·디멘터 한 줄씩 (해요체)."""
     enum = BRAIN[BRAIN.index("pub enum Speech {") :]

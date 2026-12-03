@@ -522,8 +522,8 @@ fn an_object_that_goes_away_while_walking_over_calls_it_off() {
 #[test]
 fn the_bundled_heumul_juggles_with_grip_tables_and_no_one_else_does() {
     for (id, cfg) in crate::test_util::bundled() {
-        // 💪 영웅 셋 · 😜 흐물이 장난을 받은 마법사 넷도 물건을 듦 (manifest 테스트가 따로 봄)
-        let lifts = ["heumul", "bat", "super", "musoe", "harry", "hermione", "voldemort", "hagrid"].contains(&id.as_str());
+        // 💪 영웅 셋 · 😜 흐물이 장난을 받은 마법사 넷·말썽이도 물건을 듦 (manifest 테스트가 따로 봄)
+        let lifts = ["heumul", "bat", "super", "musoe", "harry", "hermione", "voldemort", "hagrid", "rascal"].contains(&id.as_str());
         assert_eq!(cfg.juggler, lifts, "{id}");
         if id == "heumul" {
             for g in [cfg.grip.lift, cfg.grip.hold, cfg.grip.carry, cfg.grip.throw, cfg.grip.present] {

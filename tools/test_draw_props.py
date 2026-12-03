@@ -93,6 +93,7 @@ HAND += ("hand_shrimp",)  # 펭귄
 HAND += ("hand_special",)  # 특식 🍱
 HAND += ("hand_broom",)  # 🧹 빗자루
 HAND += ("hand_battery",)  # 🛡️ 무쇠인간 🔋
+HAND += ("hand_pizza",)  # 😜 말썽이 🍕
 
 
 @pytest.fixture(scope="module")

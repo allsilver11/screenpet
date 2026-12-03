@@ -8,7 +8,7 @@ pub enum PetGroup {
     Hero,
     /// 🧙 해리·헤르미온느·볼드모트·디멘터·해그리드
     HarryPotter,
-    /// 🎄 산타·루돌프·눈사람
+    /// 🎄 산타·루돌프·눈사람·말썽이 (초록·빨강 털모자)
     Christmas,
     /// 🎃 호박·흐물이
     Halloween,
@@ -36,7 +36,7 @@ impl PetGroup {
         match species {
             "spider" | "bat" | "super" | "musoe" => PetGroup::Hero,
             "harry" | "hermione" | "voldemort" | "dementor" | "hagrid" => PetGroup::HarryPotter,
-            "santa" | "rudolph" | "snowman" => PetGroup::Christmas,
+            "santa" | "rudolph" | "snowman" | "rascal" => PetGroup::Christmas,
             "pumpkin" | "ghost" | "heumul" => PetGroup::Halloween,
             _ => PetGroup::Animal,
         }
@@ -72,9 +72,9 @@ pub fn menu_rows<'a, T>(items: &'a [T], species: impl Fn(&T) -> &str) -> Vec<Men
 mod tests {
     use super::*;
 
-    const ALL_PETS: [&str; 20] = [
+    const ALL_PETS: [&str; 21] = [
         "bat", "cat", "dementor", "dino_green", "dino_yellow", "hagrid", "harry", "hermione", "heumul", "musoe", "penguin", "pumpkin", "rabbit",
-        "rudolph", "santa", "snowman", "spider", "squirrel", "super", "voldemort",
+        "rascal", "rudolph", "santa", "snowman", "spider", "squirrel", "super", "voldemort",
     ];
 
     fn shown(rows: &[MenuRow<'_, &str>]) -> Vec<String> {
@@ -94,7 +94,7 @@ mod tests {
             [
                 "── 🦸 히어로 ──", "bat", "musoe", "spider", "super",
                 "── 🧙 해리포터 ──", "dementor", "hagrid", "harry", "hermione", "voldemort",
-                "── 🎄 크리스마스 ──", "rudolph", "santa", "snowman",
+                "── 🎄 크리스마스 ──", "rascal", "rudolph", "santa", "snowman",
                 "── 🎃 할로윈 ──", "heumul", "pumpkin",
                 "── 🐾 동물 ──", "cat", "dino_green", "dino_yellow", "penguin", "rabbit", "squirrel",
             ]
@@ -106,6 +106,11 @@ mod tests {
         // 사용자: 흐물이는 호박이랑 같이 할로윈에
         assert_eq!(PetGroup::of("heumul"), PetGroup::Halloween);
         assert_eq!(PetGroup::of("unicorn"), PetGroup::Animal);
+    }
+
+    #[test]
+    fn the_rascal_in_his_green_and_red_beanie_is_with_christmas() {
+        assert_eq!(PetGroup::of("rascal"), PetGroup::Christmas);
     }
 
     #[test]

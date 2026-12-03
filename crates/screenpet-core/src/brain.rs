@@ -239,6 +239,14 @@ pub enum Anim {
     Offer,
     /// 🛡️ 무쇠인간 — 🪖 투구 장착 (앞모습, 한 번 — Special::SuitUp)
     SuitUp,
+    /// 😜 말썽이 — 👊 까치발로 살금살금 (brain_rascal.rs)
+    Sneak,
+    /// 😜 말썽이 — 👊 주먹으로 콕 (한 번)
+    Poke,
+    /// 😜 말썽이 — 💣 후드에서 폭탄을 꺼내 휙 던짐 (한 번 — 폭탄은 덮개 창)
+    Toss,
+    /// 😜 말썽이 — 😆 배를 잡고 깔깔
+    Laugh,
 }
 
 /// 머리 위 말풍선 종류 (웹뷰가 글귀를 고름)
@@ -552,6 +560,14 @@ pub enum Speech {
     Lumos,
     /// 🌑 지팡이 끝 불을 끔 ("Nox!", brain_spell.rs)
     Nox,
+    /// 😜 말썽이가 폭탄을 던짐 ("heads up!", brain_rascal.rs)
+    HeadsUp,
+    /// 😜 말썽이가 콕 찌름 ("bonk!")
+    Bonk,
+    /// 😜 말썽이가 찌르고 달아남 ("catch me!")
+    CatchMe,
+    /// 💢 말썽이에게 당해 씩씩 ("grr!")
+    Grr,
 }
 
 impl Anim {
@@ -766,6 +782,10 @@ pub enum State {
     Duel { duel: duel_moves::Duel, t: f64 },
     /// 🧔 해그리드 — 사이드카·안기·쓰담·용알·락 케이크 (brain_hagrid.rs) — t = 이 단계에 들어선 뒤 흐른 시간
     Hagrid { act: hagrid_moves::HagridAct, t: f64 },
+    /// 😜 말썽이 — 💣 폭탄 던지기·👊 콕 찌르고 도망·😆 깔깔 (brain_rascal.rs) — t = 이 단계에 들어선 뒤 흐른 시간
+    Rascal { act: rascal_moves::RascalAct, t: f64 },
+    /// 💢 말썽이에게 당해 화남 (brain_rascal.rs — 누구나): chase면 쫓아감, 아니면 그 쪽을 째려봄 — t = 시작한 뒤 흐른 시간, len = 전체
+    Peeved { t: f64, len: f64, chase: bool },
     /// 💫 Stupefy에 맞아 기절해 쓰러져 있음 (brain_dark.rs — 누구나) — t = 쓰러진 뒤 흐른 시간, len = 전체
     Faint { t: f64, len: f64 },
     /// 👻 디멘터 곁에서 시무룩 (brain_dementor.rs — 누구나) — remaining = 남은 시간
@@ -945,6 +965,8 @@ pub struct PetConfig {
     pub portkey: bool,
     /// 🐉 빗자루 대신 용을 탐 (dragon 그림 — 해그리드, brain_broom.rs가 mount_anim으로)
     pub dragon: bool,
+    /// 😜 말썽이 — 💣 만화 폭탄·👊 콕 찌르고 도망 (pet.json `prankster` + RASCAL_ANIMS, brain_rascal.rs)
+    pub prankster: bool,
     /// 🌱 지금 연령대 (from_manifest가 받은 단계 이름 — 손님도 Visit에 실려 온 단계). 연령대 특기·종별 특기의 세기 (brain_stage.rs)
     pub stage: crate::care::Stage,
 }
@@ -998,6 +1020,7 @@ impl PetConfig {
             dementor: m.is_dementor(),
             patronus: m.patronus_animal(),
             gamekeeper: m.is_gamekeeper(),
+            prankster: m.is_prankster(),
             portkey: m.uses_portkeys(),
             dragon: m.rides_broom() && m.dragon_mount(),
             // 모르는 이름이면 청소년 (예전 그대로의 세기)
@@ -1233,6 +1256,8 @@ pub struct Pet {
     study: study_moves::StudyMood,
     /// 🧔 해그리드의 기억 (brain_hagrid.rs)
     hagrid: hagrid_moves::HagridMood,
+    /// 😜 말썽이의 폭탄·찌르기 · 💫💢 당한 펫의 어질어질·째려보기는 누구나 (brain_rascal.rs)
+    rascal: rascal_moves::RascalMood,
     /// 🐍 볼드모트 나기니·hehehe의 기억 · 💫 기절은 누구나 (brain_dark.rs)
     dark: dark_moves::DarkMood,
     /// 👻 디멘터 서리·도망의 기억 · 곁에서 시무룩·배고픔은 누구나 (brain_dementor.rs)
@@ -1359,6 +1384,7 @@ impl Pet {
             spell: spell_moves::SpellMood::new(seed),
             study: study_moves::StudyMood::new(seed),
             hagrid: hagrid_moves::HagridMood::new(seed),
+            rascal: rascal_moves::RascalMood::new(seed),
             dark: dark_moves::DarkMood::new(seed),
             dementor: dementor_moves::DementorMood::new(seed),
             portkey: portkey_moves::PortkeyMood::new(seed),
@@ -1410,6 +1436,8 @@ impl Pet {
         self.dark_tick(dt, world);
         self.dementor_tick(dt, world);
         self.duel_tick(dt);
+        // 💣 말썽이의 폭탄이 날고 타다 펑 (brain_rascal.rs)
+        self.rascal_tick(dt);
         self.drop_flying_state();
         self.drop_walking_moves();
         self.after_meal();
@@ -1484,6 +1512,11 @@ impl Pet {
         // 💫 기절해 쓰러져 있음 (brain_dark.rs) · 👻 디멘터 곁에서 시무룩 (brain_dementor.rs) — 누구나
         // 🎒 헤르미온느 가방 속 (brain_tuck.rs — 해리)
         // 👻 영혼을 빼앗기는 펫 · 빼앗는 디멘터 (brain_dementor.rs)
+        // 💫💢 말썽이에게 당한 펫: 내려서면 어질어질 → 째려봄 · 쫓아감 (brain_rascal.rs — 누구나)
+        if self.update_rascal_victim(dt, world) {
+            self.on_started();
+            return;
+        }
         if self.update_faint(dt, world) || self.update_drained(dt, world) || self.update_soul_drain(dt, world) || self.update_gloom(dt, world) || self.update_tucked(dt) {
             self.on_started();
             return;
@@ -1497,6 +1530,7 @@ impl Pet {
         }
         if self.update_broom(dt, world) || self.update_duel(dt, world) || self.update_spell(dt, world) || self.update_dark(dt, world) || self.update_study(dt, world)
             || self.update_hagrid(dt, world)
+            || self.update_rascal(dt, world)
             || self.update_portkey(dt, world)
         {
             self.on_started();
@@ -1678,6 +1712,8 @@ impl Pet {
             State::Cast { .. } => Anim::Cast,
             State::Study { act, .. } => self.study_anim(act),
             State::Hagrid { act, t } => self.hagrid_anim(act, t),
+            State::Rascal { act, .. } => self.rascal_anim(act),
+            State::Peeved { chase, .. } => self.peeved_anim(chase),
             State::Float { .. } => Anim::Dragged,
             State::Duel { .. } => self.duel_anim(),
             State::Faint { t, .. } if t < crate::wizard::FAINT_DROP_SECS => Anim::Land,
@@ -3474,6 +3510,8 @@ impl Pet {
             | State::Cast { .. }
             | State::Study { .. }
             | State::Hagrid { .. }
+            | State::Rascal { .. }
+            | State::Peeved { .. }
             | State::Float { .. }
             | State::Duel { .. }
             | State::Faint { .. }
@@ -4393,6 +4431,11 @@ pub mod hagrid_moves;
 #[cfg(test)]
 #[path = "brain_hagrid_tests.rs"]
 mod hagrid_tests;
+#[path = "brain_rascal.rs"]
+pub mod rascal_moves;
+#[cfg(test)]
+#[path = "brain_rascal_tests.rs"]
+mod rascal_tests;
 #[path = "brain_dark.rs"]
 pub mod dark_moves;
 #[cfg(test)]
@@ -4980,7 +5023,8 @@ mod tests {
             Anim::Paw, Anim::CheeksWalk, Anim::CheeksIdle, Anim::Dig, Anim::Shoot, Anim::WebSwing, Anim::HeroLand, Anim::WebPull, Anim::WebWhirl, Anim::HangDown,
             Anim::Ride, Anim::Wheelie, Anim::BikeJump, Anim::Drift, Anim::Signal, Anim::Fly, Anim::FlyFast, Anim::FlyFlip, Anim::Hover,
             Anim::Broom, Anim::Cast, Anim::Read, Anim::RaiseHand, Anim::BagWalk, Anim::BagDrag, Anim::BagStuff,
-            Anim::Dragon, Anim::Sidecar, Anim::SidecarFly, Anim::Hug, Anim::HugWalk, Anim::Pat, Anim::Egg, Anim::Offer, Anim::SuitUp];
+            Anim::Dragon, Anim::Sidecar, Anim::SidecarFly, Anim::Hug, Anim::HugWalk, Anim::Pat, Anim::Egg, Anim::Offer, Anim::SuitUp,
+            Anim::Sneak, Anim::Poke, Anim::Toss, Anim::Laugh];
         let names: Vec<String> = all.iter().map(|a| serde_json::to_string(a).unwrap().trim_matches('"').to_string()).collect();
         let mut expected: Vec<&str> = crate::manifest::REQUIRED_ANIMS.to_vec();
         expected.extend(crate::manifest::OPTIONAL_ANIMS);

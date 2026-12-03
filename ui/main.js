@@ -970,6 +970,11 @@ const EXTRA_SPEECH = {
   pat: ["Good lad!", "There, there"],
   hatch: ["Blimey!"],
   rock_cake: ["Rock cake?"],
+  // 😜 말썽이 (코어 brain_rascal.rs): 💣 폭탄 던지기 / 👊 콕 / 달아남 · 💢 당한 펫이 씩씩 (펑 하면 hehe, 찔리면 hey)
+  heads_up: ["heads up!", "hehe!"],
+  bonk: ["bonk!"],
+  catch_me: ["catch me!", "nyah nyah!"],
+  grr: ["grr!", "hmph!"],
   // 펫끼리 놀기 더 (코어 social_romp.rs): 🥊 투닥투닥 / 😈 몰래 찌르고 키득 · 찔려서 화들짝 / 🫸 되밀기 / 🏁 달리기 시합 / 💬 수다 (먼저 · 받는 쪽)
   scuffle: ["hey!", "mine!", "grr", "grr!"],
   hehe: ["hehe", "hehe~"],
@@ -1031,6 +1036,7 @@ const CURSOR_LINES = {
   voldemort: ["hehehe", "come here..."],
   dementor: ["hhhhh...", "..."],
   hagrid: ["Blimey!", "Oi, little one!"],
+  rascal: ["hehe!", "boop!"],
 };
 const speech = setupSpeech({
   bubbleEl,

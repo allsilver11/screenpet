@@ -26,8 +26,9 @@ pub const REQUIRED_ANIMS: [&str; 21] = [
 /// · broom (🧹 빗자루 — BROOM_ANIMS) · cast (✨ 지팡이 주문 — SPELL_ANIMS) · read·raise_hand (📖🙋 헤르미온느 — BOOK_ANIMS)
 /// · bag_walk·bag_drag·bag_stuff (👜 헤르미온느 가방 청소 — BAG_ANIMS)
 /// · dragon·sidecar·sidecar_fly·hug·hug_walk·pat·egg·offer (🧔 해그리드 — HAGRID_ANIMS, dragon은 빗자루 대신 용)
-/// · suit_up (🛡️ 무쇠인간 투구 장착 — SUIT_ANIMS, behavior::Special::SuitUp).
-pub const OPTIONAL_ANIMS: [&str; 65] = [
+/// · suit_up (🛡️ 무쇠인간 투구 장착 — SUIT_ANIMS, behavior::Special::SuitUp)
+/// · sneak·poke·toss·laugh (😜 말썽이 — RASCAL_ANIMS).
+pub const OPTIONAL_ANIMS: [&str; 69] = [
     "arch", "huff", "climb", "slide", "bigjump", "lookup", "fire", "roar", "stomp", "panic", "hang", "rope", "lift", "hold",
     "carry", "throw", "strain", "present", "slump", "yank", "stuff", "hang_cursor", "peek", "dance", "dance2", "catch", "draw", "cheer_type", "type",
     "carry_run", "paw", "cheeks_walk", "cheeks_idle", "dig", "shoot", "web_swing", "hero_land", "web_pull",
@@ -35,7 +36,10 @@ pub const OPTIONAL_ANIMS: [&str; 65] = [
     "broom", "cast", "read", "raise_hand", "bag_walk", "bag_drag", "bag_stuff",
     "dragon", "sidecar", "sidecar_fly", "hug", "hug_walk", "pat", "egg", "offer",
     "suit_up",
+    "sneak", "poke", "toss", "laugh",
 ];
+/// 😜 말썽이 그림: 👊 살금살금 · 콕 · 💣 폭탄 던지기 · 😆 깔깔 (pet.json `prankster`가 있어도 이게 다 있어야 함 — is_prankster())
+pub const RASCAL_ANIMS: [&str; 4] = ["sneak", "poke", "toss", "laugh"];
 /// 🛡️ 무쇠인간 그림: 🪖 투구 장착 (있으면 behavior::Special::SuitUp — 🚀 제트팩 날기는 SOAR_ANIMS를 같이 씀)
 pub const SUIT_ANIMS: [&str; 1] = ["suit_up"];
 /// 🧔 해그리드 그림: 🐉 용 타기 · 🏍️ 사이드카 오토바이 · 붕 날기 · 🤗 안기 · 안고 걷기 · 🖐️ 쓰담 · 🥚 알 품기 · 🪨 락 케이크
@@ -242,6 +246,9 @@ pub struct PetManifest {
     /// 🧔 해그리드: 🏍️ 사이드카 오토바이·🤗 안아 들기·🖐️ 쓰담·🥚 용알·🪨 락 케이크 (HAGRID_ANIMS가 다 있을 때만 — is_gamekeeper())
     #[serde(default)]
     pub gamekeeper: bool,
+    /// 😜 말썽이: 💣 만화 폭탄으로 곁의 펫을 휙 날리고 👊 콕 찌르고 도망 (RASCAL_ANIMS가 다 있을 때만 — is_prankster())
+    #[serde(default)]
+    pub prankster: bool,
     /// 🧳 해리·헤르미온느·볼드모트: 놓인 물건을 포트키로 짝 물건 옆으로 순간이동 (SPELL_ANIMS가 있을 때만 — uses_portkeys())
     #[serde(default)]
     pub portkey: bool,
@@ -425,6 +432,11 @@ impl PetManifest {
     /// 🧔 해그리드 (HAGRID_ANIMS 그림이 다 있어야 함)
     pub fn is_gamekeeper(&self) -> bool {
         self.gamekeeper && HAGRID_ANIMS.iter().all(|a| self.has_anim(a))
+    }
+
+    /// 😜 말썽이 (RASCAL_ANIMS 그림이 다 있어야 함)
+    pub fn is_prankster(&self) -> bool {
+        self.prankster && RASCAL_ANIMS.iter().all(|a| self.has_anim(a))
     }
 
     /// ✨ 쓸 수 있는 주문 (SPELL_ANIMS 그림이 없으면 없음)
@@ -803,7 +815,8 @@ mod tests {
         assert_eq!(&OPTIONAL_ANIMS[51..53], &BOOK_ANIMS, "📖🙋 책벌레");
         assert_eq!(&OPTIONAL_ANIMS[53..56], &BAG_ANIMS, "👜 가방 청소");
         assert_eq!(&OPTIONAL_ANIMS[56..64], &HAGRID_ANIMS, "🧔 해그리드");
-        assert_eq!(&OPTIONAL_ANIMS[64..], &SUIT_ANIMS, "🛡️ 무쇠인간 투구 장착 — 맨 끝에 이어 붙인다");
+        assert_eq!(&OPTIONAL_ANIMS[64..65], &SUIT_ANIMS, "🛡️ 무쇠인간 투구 장착");
+        assert_eq!(&OPTIONAL_ANIMS[65..], &RASCAL_ANIMS, "😜 말썽이 — 맨 끝에 이어 붙인다");
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/pets");
         let load = |id: &str| parse_manifest(&std::fs::read_to_string(dir.join(id).join("pet.json")).unwrap()).unwrap();
         let h = load("heumul");
@@ -903,7 +916,7 @@ mod tests {
     }
 
     /// 💪😜 흐물이 들고 던지기를 하는 다른 동물 (pet.json juggler — 시험용 목록)
-    const JUGGLER_PRANKSTERS: [&str; 7] = ["bat", "super", "musoe", "harry", "hermione", "voldemort", "hagrid"];
+    const JUGGLER_PRANKSTERS: [&str; 8] = ["bat", "super", "musoe", "harry", "hermione", "voldemort", "hagrid", "rascal"];
 
     /// 😜 흐물이 장난 (🙆 다른 펫 번쩍 들기 · 🫣 창 뒤 숨바꼭질)을 pet.json `pranks` 목록으로 나눠 줌: 영웅 셋 + 마법사 넷.
     /// 흐물이는 예전처럼 antics로 다 함. 그림이 빠지면 (들기는 juggle 그림, 숨기는 peek) 하지 않음
@@ -970,6 +983,7 @@ mod tests {
             let c = crate::brain::PetConfig::from_manifest(&m, 1.0, 1.0, "teenager");
             assert_eq!((c.rides_broom, c.seeker, c.bookworm, c.bag_cleaner), (wizard || id == "hagrid", id == "harry", id == "hermione", id == "hermione"), "{id}");
             assert_eq!((c.dragon, c.gamekeeper), (id == "hagrid", id == "hagrid"), "{id}");
+            assert_eq!((m.is_prankster(), c.prankster), (id == "rascal", id == "rascal"), "😜 {id}");
         }
         let h = parse_manifest(&read("harry")).unwrap();
         assert_eq!(h.name, "해리포터");
@@ -1037,6 +1051,12 @@ mod tests {
         assert!(g.sidecar.at(0.0).0 > 0.15, "사이드카는 앞쪽: {:?}", g.sidecar.at(0.0));
         assert!(!parse_manifest(&read("hagrid").replace(r#""egg""#, r#""egg_x""#)).unwrap().is_gamekeeper());
         assert!(!parse_manifest(&read("hagrid").replace(r#""dragon""#, r#""dragon_x""#)).unwrap().rides_broom());
+        // 😜 말썽이: 폭탄·찌르기 (prankster + RASCAL_ANIMS), 빗자루·주문 없이 벽 타기·들고 던지기, 해리와 같은 꼬마 키
+        let r = parse_manifest(&read("rascal")).unwrap();
+        assert_eq!(r.name, "말썽이");
+        assert!(r.is_prankster() && r.can_climb() && r.juggles() && !r.rides_broom() && r.spell_set().is_empty() && !r.is_gamekeeper());
+        assert_eq!(r.size_mult(Stage::Teenager), harry.size_mult(Stage::Teenager));
+        assert!(!parse_manifest(&read("rascal").replace(r#""toss""#, r#""toss_x""#)).unwrap().is_prankster());
     }
 
     /// 🐱 툭툭은 고양이, 🐿️ 볼 빵빵은 다람쥐만 (v0.6.3)

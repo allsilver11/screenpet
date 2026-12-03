@@ -63,6 +63,8 @@ pub struct PetSpot {
     pub reading: bool,
     /// 🏰 해리·헤르미온느 (hogwarts — 해그리드가 만나면 자주 안아 줌, brain_hagrid.rs)
     pub pal: bool,
+    /// 보는 쪽 (±1 — 😜 말썽이가 등 뒤로 몰래 다가감, brain_rascal.rs)
+    pub facing: f64,
 }
 
 /// 들어 올린 뒤 할 일
@@ -156,7 +158,7 @@ impl Pet {
 
     /// 🙆 다른 흐물이에게 보이는 이 동물
     pub fn pet_spot(&self) -> PetSpot {
-        PetSpot { key: self.social_key, x: self.body.x, y: self.body.y, owner: self.standing.map(|s| s.owner), size: self.cfg.size, liftable: self.lift_ok(), guest: self.guest.is_some(), carrying: self.carried_object().is_some(), reading: self.is_reading(), pal: matches!(self.hogwarts(), Some(crate::wizard::Hogwarts::Harry | crate::wizard::Hogwarts::Hermione)) }
+        PetSpot { key: self.social_key, x: self.body.x, y: self.body.y, owner: self.standing.map(|s| s.owner), size: self.cfg.size, liftable: self.lift_ok(), guest: self.guest.is_some(), carrying: self.carried_object().is_some(), reading: self.is_reading(), pal: matches!(self.hogwarts(), Some(crate::wizard::Hogwarts::Harry | crate::wizard::Hogwarts::Hermione)), facing: self.facing }
     }
 
     /// 🙆 데려갈 수 있는 끝 (앱이 매 틱 — 손님 흐물이에게만, 그 끝의 친구가 새 버전이고 이 화면 주인의 동물이 놀러 갈 수 있을 때)
@@ -562,7 +564,7 @@ impl Pet {
 /// 같은 화면 동물들의 일 — 앱이 매 틱 동물 update 전에: 흐물이들(과 🕷️ 거미인간)에게 다른 동물을 보여 줌
 pub fn notice_pets<T: AsRef<Pet> + AsMut<Pet>>(pets: &mut [T]) {
     // 👻 디멘터도 봄 — 다른 펫 머리 위로 다가감 (brain_dementor.rs stalk_target)
-    let sees = |p: &Pet| (p.cfg.hoists && p.cfg.juggler) || p.cfg.slings_webs || p.cfg.rides_bike || !p.cfg.spells.is_empty() || p.cfg.dementor || p.cfg.gamekeeper;
+    let sees = |p: &Pet| (p.cfg.hoists && p.cfg.juggler) || p.cfg.slings_webs || p.cfg.rides_bike || !p.cfg.spells.is_empty() || p.cfg.dementor || p.cfg.gamekeeper || p.cfg.prankster;
     if !pets.iter().any(|p| sees(p.as_ref())) {
         return;
     }
@@ -601,6 +603,8 @@ pub fn sync_lifts<T: AsRef<Pet> + AsMut<Pet>>(pets: &mut [T]) -> Vec<CarriedOut>
     super::portkey_moves::sync_portkeys(pets);
     // 🖐️ 해그리드가 쓰다듬은 펫에게 하트 (brain_hagrid.rs)
     super::hagrid_moves::sync_hagrid(pets);
+    // 💥 말썽이 폭탄에 날아가기 · 👊 찔린 펫이 쫓기 (brain_rascal.rs)
+    super::rascal_moves::sync_rascal(pets);
     let mut out = Vec::new();
     let find = |pets: &[T], key: u64| pets.iter().position(|p| p.as_ref().social_key == key);
     for i in 0..pets.len() {

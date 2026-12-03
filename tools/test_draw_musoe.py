@@ -45,12 +45,12 @@ def near(im, col, tol=40):
 
 def test_registered_with_climb_flight_rows_and_suit_up_at_the_end():
     assert draw_pets.SPECIES["musoe"] is dm.MUSOE
-    assert [o[0] for o in OPTIONAL_ANIMS[-1:]] == ["suit_up"] == dm.SUIT_ANIMS  # 맨 끝에 이어 붙인다
+    assert [o[0] for o in OPTIONAL_ANIMS[-5:-4]] == ["suit_up"] == dm.SUIT_ANIMS  # 그 뒤는 😜 말썽이 넷
     assert dm.SOAR_ANIMS == SOAR
     assert dm.JUGGLE_ANIMS == JUGGLE
     # 💪 들기 · 🫣 숨바꼭질 (흐물이 장난) · 🤗 거미인간 포옹 (hug — 해그리드 줄 자리)도 OPTIONAL_ANIMS 순서대로
     assert names(dm.MUSOE) == [a for a, *_ in ANIMS] + ["climb", "slide", "lookup"] + JUGGLE + ["peek"] + SOAR + ["hug", "suit_up"]
-    assert OPTIONAL_ANIMS[-1][1:] == (4, 4, False, True)  # 4칸 한 번 (마지막 칸 = 렌즈 켜짐 유지), 앞모습
+    assert OPTIONAL_ANIMS[-5][1:] == (4, 4, False, True)  # 4칸 한 번 (마지막 칸 = 렌즈 켜짐 유지), 앞모습
 
 
 def test_every_frame_is_drawn_inside_the_cell(out):
