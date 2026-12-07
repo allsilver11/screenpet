@@ -113,10 +113,12 @@ pub enum HouseKind {
     Shack,
     /// ⚡ 무쇠인간의 충전 스테이션 (ui/house/charger_<stage> — 둥근 금속 포드, 빛나는 문, 번개 문장, 배터리 눈금)
     Charger,
-    /// 🪨 디멘터의 돌 동굴 (ui/house/cave_<stage> — 둥근 회색 바위 아치, 캄캄한 입구, 이끼·종유석)
+    /// 🪨 디멘터의 돌 동굴 (ui/house/cave_<stage> — 한쪽으로 치우친 각진 바위산, 캄캄한 입구, 이끼·종유석)
     Cave,
     /// 🖤 박쥐인간의 검은 모던 하우스 (ui/house/modern_<stage> — 캔틸레버 큐브, 통유리, 은빛 테)
     Modern,
+    /// 🧊 펭귄의 이글루 (ui/house/igloo_<stage> — 얼음 벽돌 반구, 둥근 굴 입구, 눈 둔덕)
+    Igloo,
 }
 
 /// 그림 시트의 동작 하나
@@ -1179,9 +1181,11 @@ mod tests {
         assert_eq!(parse_manifest(&with("charger")).unwrap().house_kind(), HouseKind::Charger);
         assert_eq!(parse_manifest(&with("cave")).unwrap().house_kind(), HouseKind::Cave);
         assert_eq!(parse_manifest(&with("modern")).unwrap().house_kind(), HouseKind::Modern);
+        // 펭귄의 이글루
+        assert_eq!(parse_manifest(&with("igloo")).unwrap().house_kind(), HouseKind::Igloo);
     }
 
-    /// 번들 pet.json: 호박은 귀신의 집, 루돌프·산타는 크리스마스 벽돌집, 해리·헤르미온느·해그리드는 호그와트 성, 볼드모트는 나무집, 디멘터는 동굴, 무쇠인간은 충전 스테이션, 박쥐인간은 모던 하우스, 나머지는 보통 집
+    /// 번들 pet.json: 호박은 귀신의 집, 루돌프·산타는 크리스마스 벽돌집, 해리·헤르미온느·해그리드는 호그와트 성, 볼드모트는 나무집, 디멘터는 동굴, 무쇠인간은 충전 스테이션, 박쥐인간은 모던 하우스, 펭귄은 이글루, 나머지는 보통 집
     #[test]
     fn bundled_pets_pick_their_house() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/pets");
@@ -1189,7 +1193,7 @@ mod tests {
                            ("rudolph", HouseKind::Xmas), ("santa", HouseKind::Xmas), ("snowman", HouseKind::Xmas),
                            ("harry", HouseKind::Castle), ("hermione", HouseKind::Castle), ("hagrid", HouseKind::Castle),
                            ("voldemort", HouseKind::Shack), ("dementor", HouseKind::Cave),
-                           ("musoe", HouseKind::Charger), ("bat", HouseKind::Modern)] {
+                           ("musoe", HouseKind::Charger), ("bat", HouseKind::Modern), ("penguin", HouseKind::Igloo)] {
             let json = std::fs::read_to_string(dir.join(id).join("pet.json")).unwrap_or_else(|e| panic!("{id}: {e}"));
             assert_eq!(parse_manifest(&json).unwrap().house_kind(), kind, "{id}");
         }

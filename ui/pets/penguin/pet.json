@@ -173,6 +173,7 @@
     "adult": 0.85
   },
   "personality": "playful",
+  "house": "igloo",
   "glasses_flash": true,
   "head": {
     "baby": {

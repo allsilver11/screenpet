@@ -79,7 +79,7 @@ def test_front_layer_transparent_inside_door(built):
 
 
 # ---- 단계별 집 + 귀신의 집 + 크리스마스 집 ----
-ARTS = [(kind, stage) for kind in ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern") for stage in STAGES]
+ARTS = [(kind, stage) for kind in ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo") for stage in STAGES]
 
 
 def _door(out, kind, stage):
@@ -136,7 +136,7 @@ def test_pet_fills_door_like_teenager(built, kind, stage):
     # 귀신의 집 문은 호박·유령(v0.7.0에 빠짐) 몸 폭(평균)에 맞춘다
     body = {"haunted": draw_house.HAUNTED_FILL, "xmas": draw_house.XMAS_FILL, "castle": draw_house.CASTLE_FILL,
             "shack": draw_house.SHACK_FILL, "charger": draw_house.CHARGER_FILL, "cave": draw_house.CAVE_FILL,
-            "modern": draw_house.MODERN_FILL}.get(kind, {}).get(stage, 1.0)
+            "modern": draw_house.MODERN_FILL, "igloo": draw_house.IGLOO_FILL}.get(kind, {}).get(stage, 1.0)
     fill = draw_house.door_pet_size(stage) * body / door["w"]
     assert abs(fill / teen_fill - 1) < 0.04, (kind, stage, fill, teen_fill)
     assert abs(door["h"] / door["w"] - teen["h"] / teen["w"]) < 0.06
@@ -171,7 +171,7 @@ def _design_cat_fill(built, stage):
 
 
 def test_kinds_include_haunted():
-    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
+    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
     assert set(draw_house.DOORS) == set(draw_house.KINDS)
 
 
@@ -310,7 +310,7 @@ def test_shack_is_crooked_grey_brown_wood_with_a_broken_window(built):
 
 
 def test_wizard_houses_have_no_smoke_point(built):
-    for kind in ("castle", "shack", "charger", "cave", "modern"):
+    for kind in ("castle", "shack", "charger", "cave", "modern", "igloo"):
         assert "smoke" not in json.loads((built / f"{kind}_teenager.json").read_text())
 
 
@@ -346,7 +346,7 @@ def test_charger_is_metallic_with_a_bright_glow_and_lightning(built):
 
 
 def test_cave_is_grey_stone_with_a_dark_mouth(built):
-    """동굴: 회색 둥근 바위가 많고 (무채색), 입구 안은 어둡고 (안쪽 깊은 곳만 은은한 찬빛), 이끼 초록이 조금 있다."""
+    """동굴: 회색 각진 바위가 많고 (무채색), 입구 안은 어둡고 (안쪽 깊은 곳만 은은한 찬빛), 이끼 초록이 조금 있다."""
     for stage in STAGES:
         art = Image.open(built / f"cave_{stage}.png").convert("RGBA")
         px = [p for p in _rgba(art) if p[3] == 255]
@@ -357,6 +357,19 @@ def test_cave_is_grey_stone_with_a_dark_mouth(built):
         mouth = [art.getpixel((x, y)) for x in range(d["x"] + 6, d["x"] + d["w"] - 6) for y in range(d["y"] + 8, d["y"] + d["h"] - 12)]
         dark = sum(1 for r, g, b, a in mouth if a == 255 and r + g + b < 300)
         assert dark > 0.7 * len(mouth), (stage, dark, len(mouth))  # 종유석·물방울 몫만 빼고
+
+
+def test_cave_is_a_jagged_lopsided_crag(built):
+    """동굴은 동글동글한 언덕이 아니라 한쪽으로 치우친 뾰족 바위산 — 꼭대기가 가운데서 한참 비껴 있고 좌우 윤곽이 다르다."""
+    for stage in STAGES:
+        art = Image.open(built / f"cave_{stage}.png").convert("RGBA")
+        x0, _, x1, _ = art.getbbox()
+        tops = {x: next((y for y in range(art.height) if art.getpixel((x, y))[3] > 128), art.height) for x in range(x0, x1)}
+        peak = min(tops, key=tops.get)
+        assert abs(peak - (x0 + x1) / 2) > 0.12 * (x1 - x0), (stage, peak, x0, x1)
+        mid = (x0 + x1) // 2
+        diff = sum(abs(tops[mid - i] - tops[min(mid + i, x1 - 1)]) for i in range(1, (x1 - x0) // 2)) / ((x1 - x0) // 2)
+        assert diff > 0.05 * (x1 - x0), (stage, diff)
 
 
 # ---- 🖤 검은 모던 하우스 (박쥐인간) ----
@@ -378,3 +391,25 @@ def test_modern_house_is_black_with_bright_glass(built):
         glow = sum(1 for r, g, b, _ in px if r > 235 and 170 < g < 240 and b < 170)
         trim = sum(1 for r, g, b, _ in px if min(r, g, b) > 170 and max(r, g, b) - min(r, g, b) < 30)
         assert dark > 0.45 * len(px) and glow > 0.08 * len(px) and trim > 20, (stage, dark, glow, trim, len(px))
+
+
+# ---- 🧊 이글루 (펭귄) ----
+@pytest.mark.parametrize("stage", STAGES)
+def test_igloo_door_fits_the_penguin(built, stage):
+    """이글루 입구는 펭귄 몸 폭에 맞춘다 — 고양이가 보통 집 문을 채우듯 (±15 %)."""
+    door = _door(built, "igloo", stage)
+    fill = draw_house.door_pet_size(stage) * _body_width("penguin", stage) / door["w"]
+    cat_fill = _design_cat_fill(built, stage)
+    assert abs(fill / cat_fill - 1) < 0.15, (stage, fill, cat_fill)
+
+
+def test_igloo_is_a_white_ice_block_dome(built):
+    """이글루: 하얀·연하늘 얼음 벽돌이 대부분이고 (벽돌 줄눈은 하늘빛), 위가 둥근 반구 — 폭이 높이보다 넓다."""
+    for stage in STAGES:
+        art = Image.open(built / f"igloo_{stage}.png").convert("RGBA")
+        px = [p for p in _rgba(art) if p[3] == 255]
+        ice = sum(1 for r, g, b, _ in px if r > 205 and g > 220 and b > 235)
+        seam = sum(1 for r, g, b, _ in px if b > 200 and b > r + 25 and g > r + 5)
+        assert ice > 0.4 * len(px) and seam > 20, (stage, ice, seam, len(px))
+        x0, y0, x1, y1 = art.getbbox()
+        assert (x1 - x0) > 1.3 * (y1 - y0), (stage, art.getbbox())
