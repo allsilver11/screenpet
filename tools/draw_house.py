@@ -2170,8 +2170,8 @@ def preview_neon(arts, path=PREVIEW_NEON):
 
 
 def preview_icecastle(arts, path=PREVIEW_ICECASTLE):
-    """얼음성 + 눈사람."""
-    _house_rows_preview(arts, [("icecastle", "snowman")], path)
+    """얼음성 + 눈사람 / 얼음공주 / 빨간머리공주."""
+    _house_rows_preview(arts, [("icecastle", "snowman"), ("icecastle", "iceprincess"), ("icecastle", "redprincess")], path)
 
 
 def main():

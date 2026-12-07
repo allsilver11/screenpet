@@ -198,6 +198,7 @@
     "adult": 0.85
   },
   "personality": "friendly",
+  "house": "icecastle",
   "frost_wand": true,
   "head": {
     "baby": {

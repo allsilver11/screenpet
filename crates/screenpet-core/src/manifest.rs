@@ -1231,7 +1231,7 @@ mod tests {
     fn bundled_pets_pick_their_house() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/pets");
         for (id, kind) in [("pumpkin", HouseKind::Haunted), ("cat", HouseKind::House),
-                           ("rudolph", HouseKind::Xmas), ("santa", HouseKind::Xmas), ("rascal", HouseKind::Xmas), ("snowman", HouseKind::IceCastle),
+                           ("rudolph", HouseKind::Xmas), ("santa", HouseKind::Xmas), ("rascal", HouseKind::Xmas), ("snowman", HouseKind::IceCastle), ("iceprincess", HouseKind::IceCastle), ("redprincess", HouseKind::IceCastle),
                            ("harry", HouseKind::Castle), ("hermione", HouseKind::Castle), ("hagrid", HouseKind::Castle),
                            ("voldemort", HouseKind::Shack), ("dementor", HouseKind::Cave),
                            ("musoe", HouseKind::Charger), ("bat", HouseKind::Modern), ("penguin", HouseKind::Igloo), ("heumul", HouseKind::Neon),

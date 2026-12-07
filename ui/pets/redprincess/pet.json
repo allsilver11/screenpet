@@ -197,6 +197,7 @@
     "adult": 0.85
   },
   "personality": "playful",
+  "house": "icecastle",
   "hop_share": 0.35,
   "hugger": true,
   "head": {

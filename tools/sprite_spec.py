@@ -282,9 +282,9 @@ PERSONALITY = {"cat": "aloof", "squirrel": "playful", "pumpkin": "playful",
 LOCOMOTION = {"dementor": "fly"}
 
 # 사는 집 그림 (pet.json house) — 보통 집은 적지 않는다. 앱 ui/house/<house>_<stage>.png
-HOUSE = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "icecastle", "rascal": "xmas",
+HOUSE = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "icecastle", "rascal": "xmas", "iceprincess": "icecastle", "redprincess": "icecastle",
          # 🏰 호그와트 성 (해리·헤르미온느·해그리드) · 🏚️ 쓰러져 가는 나무집 (볼드모트) · 🪨 돌 동굴 (디멘터)
-         # ⚡ 충전 스테이션 (무쇠인간) · 🖤 검은 모던 하우스 (박쥐인간) · 🧊 이글루 (펭귄) · 💡 네온 집 (흐물이) · 🕸️ 거미줄 해먹 (거미인간) · ❄️ 얼음성 (눈사람)
+         # ⚡ 충전 스테이션 (무쇠인간) · 🖤 검은 모던 하우스 (박쥐인간) · 🧊 이글루 (펭귄) · 💡 네온 집 (흐물이) · 🕸️ 거미줄 해먹 (거미인간) · ❄️ 얼음성 (눈사람·얼음공주·빨간머리공주)
          "harry": "castle", "hermione": "castle", "hagrid": "castle", "voldemort": "shack", "dementor": "cave",
          "musoe": "charger", "bat": "modern", "penguin": "igloo", "heumul": "neon", "spider": "hammock"}
 
