@@ -26,7 +26,7 @@
 //     crack {x, y, size, seed, alpha}            😜 💥 만화 금 간 유리 — 작은 구멍 + 거미줄 같은 금 (seed로 모양) + 반짝, alpha만큼 (7초 중 끝 1초에 흐려짐)
 //     net {x, y, w, h, k, tear}                  😜 🥅 그물 — 날아가는 중 (k < 1)엔 펼쳐지는 그물 조각, 내려앉으면 바닥 (x, y)에 폭 w·높이 h 둥근 그물 + 추,
 //                                                tear (0…1)만큼 찢어지며 흐려짐
-//     letters {x, y, floor, dir, size, t, seed}  😜 🔤 창 옆면 (x, y)에서 dir 쪽으로 쏟아져 바닥 floor에 통통 튀다 흐려지는 알록달록 글자
+//     letters {x, y, floor, dir, size, t, seed}  😜 🔤 창 옆면 (x, y)에서 dir 쪽으로 쏟아져 바닥 floor에 통통 튀다 흐려지는 알록달록 글자 (그림일 뿐 — 바닥에 닿은 몇 개는 앱이 따로 진짜 글자 물건 ui/objects/letter_*.png로 만듦)
 //                                                (seed로 만들어 낸 글자 — 창 내용과 상관없음)
 // CPU를 아끼는 규칙: 움직이는 효과 (빛줄기·뱀·사슴·흐려짐·펑)가 있는 동안만 requestAnimationFrame. 서리·금·내려앉은 그물만 있으면 받을 때 한 번만 그림.
 // 한 번에 MG_MAX개까지. 브라우저에서 trail.html?magic=1로 앱 없이 볼 수 있음 (결투·사슴·수달·영혼 줄기·뱀·서리).

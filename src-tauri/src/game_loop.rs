@@ -2192,6 +2192,12 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
         for (kind, x, y) in objects.take_spawns() {
             objects.spawn_gift(&app, &slots[OWN].world, kind, (x, y));
         }
+        // 🔤 말썽이 (내 펫·손님)가 차서 쏟은 글자 중 바닥에 닿은 몇 개는 진짜 글자 물건으로 남음
+        for s in slots.iter_mut() {
+            for (kind, x, y) in s.pet.take_letter_drops() {
+                objects.spawn_letter(&app, &s.world, kind, (x, y));
+            }
+        }
         // ⚾🖱️ 커서 쪽으로 되던지거나 놀자고 민 물건: 횟수를 적고 커서 랠리로 표시함 (놓은 것은 위 sync_carries가 이미 날림)
         for s in slots.iter_mut() {
             if let Some(ev) = s.pet.take_cursor_rally() {

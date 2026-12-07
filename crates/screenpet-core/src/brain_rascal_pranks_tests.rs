@@ -319,6 +319,59 @@ fn kicking_a_window_edge_spills_letters_and_needs_a_window() {
     assert!(!fx_of(&pets[0]).iter().any(|f| matches!(f, MagicFx::Letters { .. })), "몇 초 뒤 사라짐");
 }
 
+/// 🔤 쏟아진 글자 중 몇 개 (LETTER_DROPS)는 바닥에 닿을 때 진짜 글자 물건이 되어 남음 — 앱이 take_letter_drops로 꺼내 만듦 (한 번만)
+#[test]
+fn a_handful_of_spilled_letters_land_as_real_letter_objects() {
+    let w = world(vec![win(9, 900.0, 500.0, 1500.0, 1040.0)]);
+    let mut pets = vec![rascal(400.0, &w)];
+    pets[0].rascal.jumble_ready_at = 0.0;
+    assert!(pets[0].start_jumble(&w));
+    let (mut drops, mut kicked_at, mut dropped_at) = (Vec::new(), None, None);
+    let mut t = 0.0;
+    for _ in 0..(12.0 / DT) as usize {
+        step(&mut pets, &w);
+        t += DT;
+        if kicked_at.is_none() && fx_of(&pets[0]).iter().any(|f| matches!(f, MagicFx::Letters { .. })) {
+            kicked_at = Some(t);
+        }
+        let got = pets[0].take_letter_drops();
+        if !got.is_empty() {
+            assert!(dropped_at.is_none(), "한 번만");
+            dropped_at = Some(t);
+            drops = got;
+        }
+    }
+    let (kicked_at, dropped_at) = (kicked_at.expect("찼음"), dropped_at.expect("글자가 떨어짐"));
+    assert!((dropped_at - kicked_at - rp::LETTER_LAND_SECS).abs() < 0.1, "쏟아진 글자가 바닥에 닿을 때: {kicked_at} {dropped_at}");
+    assert!((rp::LETTER_DROPS.0..=rp::LETTER_DROPS.1).contains(&drops.len()), "16개가 아니라 몇 개만: {}", drops.len());
+    let size = rascal_cfg().size;
+    for &(kind, x, y) in &drops {
+        assert!(kind.is_letter(), "{kind:?}");
+        assert!(x < 900.0 && x > 900.0 - 2.5 * size, "창 옆면 바깥 (말썽이 쪽)에 흩어짐: {x}");
+        assert!(y <= 1040.0 && y > 1040.0 - size, "바닥 조금 위에서 떨어짐: {y}");
+    }
+    let xs: Vec<i64> = drops.iter().map(|d| d.1.round() as i64).collect();
+    assert!(xs.iter().any(|&x| x != xs[0]), "한 자리에 겹치지 않음: {xs:?}");
+}
+
+/// 🔤 글자가 바닥에 닿기 전에 자리를 비우면 (Away) 글자 물건도 생기지 않음
+#[test]
+fn letters_cut_short_by_going_away_leave_nothing_behind() {
+    let w = world(vec![win(9, 900.0, 500.0, 1500.0, 1040.0)]);
+    let mut pets = vec![rascal(400.0, &w)];
+    pets[0].rascal.jumble_ready_at = 0.0;
+    assert!(pets[0].start_jumble(&w));
+    for _ in 0..(10.0 / DT) as usize {
+        step(&mut pets, &w);
+        if fx_of(&pets[0]).iter().any(|f| matches!(f, MagicFx::Letters { .. })) {
+            break;
+        }
+    }
+    pets[0].state = State::Away;
+    pets[0].rascal_pranks_tick(rp::LETTER_LAND_SECS + 0.5);
+    assert!(pets[0].take_letter_drops().is_empty());
+}
+
 /// 혼자여도 심심하지 않음: 새총 (창이 있으면 글자 차기도) — 다른 펫이 없으니 폭탄·찌르기·그물·발 걸기는 안 함
 #[test]
 fn alone_he_still_does_solo_mischief() {

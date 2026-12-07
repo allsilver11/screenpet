@@ -37,6 +37,7 @@ ART_PATTERNS = (
     "ui/main.js",
     "ui/style.css",
     "ui/object.js",
+    "ui/magic.js",
     "src-tauri/src/network.rs",
     "src-tauri/src/objects.rs",
     "src-tauri/src/prop.rs",

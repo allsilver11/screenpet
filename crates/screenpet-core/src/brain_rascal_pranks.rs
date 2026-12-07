@@ -8,7 +8,9 @@
 //! - 🥅 그물 (NetToss): 가까이 모인 다른 펫 둘 이상 (손님 포함)에게 큰 그물을 포물선으로 휙 → 내려앉은 그물 밑의 펫은 모두 갇혀 버둥 "hey!"
 //!   (State::Stuck Net — brain_snare.rs) → NET_HOLD_SECS 뒤 그물이 찢어져 풀려나 💢 째려봄. 집어 올리면 바로 빠져나옴. 효과는 이 화면에서만 (네트워크 메시지 없음)
 //! - 🔤 글자 와르르 (Dash → Kick): 앱이 이미 아는 창 사각형 (World.windows)만 보고 가까운 창 옆면 앞으로 달려가 뻥 →
-//!   옆면에서 알록달록 글자가 쏟아져 바닥에 통통 튀다 LETTER_SECS 뒤 사라짐. 글자는 만들어 낸 것 (창 내용은 읽지도 건드리지도 않음 — 그림일 뿐)
+//!   옆면에서 알록달록 글자가 쏟아져 바닥에 통통 튀다 LETTER_SECS 뒤 사라짐. 글자는 만들어 낸 것 (창 내용은 읽지도 건드리지도 않음).
+//!   쏟아진 글자 중 LETTER_DROPS개는 LETTER_LAND_SECS에 바닥에서 진짜 글자 물건 (object.rs ObjectKind::LETTERS)이 되어 남음 —
+//!   앱이 take_letter_drops로 꺼내 만들고, 똥처럼 잡아 던지고 🧹 빗자루로 쓸 수 있음 (화면에 MAX_LETTERS개까지)
 //!
 //! 주사위는 말썽이 주사위 (RascalMood.rng).
 
@@ -80,6 +82,12 @@ pub const KICK_HIT: f64 = 0.3;
 /// 🔤 글자가 쏟아져 사라지기까지 (초) · 글자 크기 (몸 크기 배)
 pub const LETTER_SECS: f64 = 4.5;
 pub const LETTER_SIZE: f64 = 0.2;
+/// 🔤 쏟아진 글자가 바닥에 닿는 때 (초) · 그때 물건으로 남는 글자 수 (최소·최대 — 그림 16개가 다 남으면 너무 어지러움)
+pub const LETTER_LAND_SECS: f64 = 1.0;
+pub const LETTER_DROPS: (usize, usize) = (4, 6);
+/// 🔤 남는 글자가 흩어지는 가로 거리 (옆면에서 바깥으로, 말썽이 몸 크기 배) · 떨어지기 시작하는 높이 (바닥 위 몸 크기 배)
+pub const LETTER_SPREAD: (f64, f64) = (0.25, 1.8);
+pub const LETTER_DROP_RISE: f64 = 0.25;
 
 /// 💥 화면의 금 하나 (age < 0이면 아직 돌멩이가 날아오는 중)
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -164,6 +172,8 @@ pub struct Letters {
     pub seed: u32,
     /// 글자 크기 (물리 px)
     pub size: f64,
+    /// 바닥에 닿아 글자 물건을 남겼음
+    pub landed: bool,
 }
 
 /// 그 옆면에서 창 안쪽 부호 (왼쪽 옆면이면 +1)
@@ -486,7 +496,7 @@ impl Pet {
                         let edge = if side == Side::Left { w.rect.left } else { w.rect.right };
                         let seed = self.rascal.rng.u32(..);
                         self.rascal.letters =
-                            Some(Letters { x: edge, y: self.body.y - KICK_HEIGHT * size - 0.2 * size, floor: self.body.y, dir: -inward(side), t: 0.0, seed, size: LETTER_SIZE * size });
+                            Some(Letters { x: edge, y: self.body.y - KICK_HEIGHT * size - 0.2 * size, floor: self.body.y, dir: -inward(side), t: 0.0, seed, size: LETTER_SIZE * size, landed: false });
                         self.speech = Some(Speech::Kick);
                     }
                     self.state = State::Rascal { act: RascalAct::Kick { window, side, hit: true }, t };
@@ -527,8 +537,33 @@ impl Pet {
         }
         if let Some(mut l) = self.rascal.letters {
             l.t += dt;
+            if !l.landed && l.t >= LETTER_LAND_SECS {
+                l.landed = true;
+                self.drop_letters(&l);
+            }
             self.rascal.letters = (l.t < LETTER_SECS).then_some(l);
         }
+    }
+
+    /// 🔤 바닥에 닿은 글자 몇 개를 물건으로 남김: 옆면 바깥 LETTER_SPREAD 안에 고르게 흩어 (한데 겹치지 않게) 바닥 조금 위에서 떨어뜨림
+    fn drop_letters(&mut self, l: &Letters) {
+        let rng = &mut self.rascal.rng;
+        let n = rng.usize(LETTER_DROPS.0..=LETTER_DROPS.1);
+        let body = self.cfg.size;
+        let (near, far) = LETTER_SPREAD;
+        let kinds = crate::object::ObjectKind::LETTERS;
+        for i in 0..n {
+            // 칸을 n개로 나눠 칸마다 하나씩 (칸 안에선 아무 데나)
+            let k = (i as f64 + rng.f64()) / n as f64;
+            let x = l.x + l.dir * body * (near + (far - near) * k);
+            let kind = kinds[rng.usize(..kinds.len())];
+            self.rascal.letter_drops.push((kind, x, l.floor - LETTER_DROP_RISE * body));
+        }
+    }
+
+    /// 🔤 바닥에 닿아 물건으로 남을 글자들 (종류, 바닥 가운데 x, 떨어지기 시작할 y — 물리 px). 앱이 매 틱 꺼내 글자 물건을 만듦
+    pub fn take_letter_drops(&mut self) -> Vec<(crate::object::ObjectKind, f64, f64)> {
+        std::mem::take(&mut self.rascal.letter_drops)
     }
 
     /// 💥🥅🔤 덮개 창에 그릴 돌멩이·금·그물·글자

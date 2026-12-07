@@ -14,6 +14,7 @@
 //! 48 px로 줄여 Toss·Carry의 icon에 실음 (코어 icon::to_wire). 받은 장난감은 코어가 그림을 엄격히 확인한 것만 (accept_toy_toss·accept_toy_carry) 만듦.
 //! ⛄ 눈덩이 (v0.6.5): 쌓인 눈을 커서로 문지르거나 (game_loop) 동물이 발밑 눈으로 뭉쳐 만듦. 따로 5개까지, 몇 분 뒤 스르륵 녹음.
 //! 던진 눈덩이는 동물·바닥·창에 닿으면 퍽 부서짐 — 뿅 치우고 그 자리를 take_bursts로 알림 (게임 루프가 눈가루를 날림).
+//! 🔤 글자: 말썽이가 창 옆면을 차서 쏟은 글자 중 바닥에 닿은 몇 개 (spawn_letter). 따로 12개까지, 저절로 사라지지 않고 똥처럼 끌고 던지고 빗자루에 쓸림.
 //! 🌀 태풍 (v0.6.8): 돌풍에 바닥의 작은 것이 휙 날리고 (Object::blow — 친구 화면으로는 안 감), 회오리가 빨아들여 돌리다
 //! 내던짐 (weather.rs가 코어 typhoon을 돌려 storm_apply로 시킴). 친구 쪽으로 내던진 것은 launch — 끝을 넘으면 평소처럼 toss_away (예산 그대로)
 //! 🕸️ 거미집에 걸림 (spec 5부): 게임 루프가 틱마다 화면의 거미집 자리를 set_webs로 주고, tick이 물건마다 넘김 — 걸리기·매달리기·떨어지기는 코어 (Object::set_webs)
@@ -543,6 +544,24 @@ impl Objects {
         self.admit(app, id, object, Origin::Snow, false, None).then_some(id)
     }
 
+    /// 🔤 말썽이가 쏟은 글자 하나를 at(바닥 조금 위, 물리 px)에 만듦: 거기서 떨어져 바닥에 놓이고, 그 뒤엔 똥처럼 잡아 던지고 빗자루로 쓸 수 있음.
+    /// 글자는 따로 MAX_LETTERS개까지 — 넘치면 가장 오래된 것이 뿅. 만들었으면 그 id
+    pub fn spawn_letter(&mut self, app: &AppHandle, base: &World, kind: ObjectKind, at: (f64, f64)) -> Option<u64> {
+        if !kind.is_letter() {
+            return None;
+        }
+        let id = self.next_id();
+        let scale = self.scale_at(app, kind, base, at.0, at.1);
+        let dpi = self.dpi_hint;
+        let world = self.world_for(base, dpi);
+        let b = world.bounds;
+        let margin = OBJECT_LOGICAL_SIZE * dpi * scale / 2.0;
+        let x = at.0.clamp(b.left + margin, (b.right - margin).max(b.left + margin));
+        let mut object = Object::new(kind, x, at.1, dpi, fastrand::u64(..));
+        object.set_scale(scale);
+        self.admit(app, id, object, Origin::Letter, false, None).then_some(id)
+    }
+
     /// 🧔 🪨 동물이 내려놓은 물건들 (play_with가 모음 — 한 번 꺼냄)
     pub fn take_spawns(&mut self) -> Vec<(ObjectKind, f64, f64)> {
         std::mem::take(&mut self.spawns)
@@ -802,6 +821,8 @@ impl Objects {
             Origin::Poop
         } else if kind.is_snowball() {
             Origin::Snow
+        } else if kind.is_letter() {
+            Origin::Letter
         } else if own {
             Origin::Own
         } else {
@@ -914,7 +935,7 @@ impl Objects {
         }
     }
 
-    /// 🧹 빗자루가 지나간 물건(쓰레기·똥·장난감·눈덩이·거대한 것)은 빗자루 쪽으로 밀려 날아감 (평소의 던지기 — 친구가 연결된 끝을 넘으면
+    /// 🧹 빗자루가 지나간 물건(쓰레기·똥·장난감·눈덩이·🔤 글자·거대한 것)은 빗자루 쪽으로 밀려 날아감 (평소의 던지기 — 친구가 연결된 끝을 넘으면
     /// tick이 친구에게 보냄, 예산도 같음). 들렸거나 동물이 든 것·날아가는 것·포스트잇을 읽는 중인 것은 코어 sweep이 그대로 둠
     pub fn sweep_objects(&mut self, broom: &Broom) {
         let (vx, vy) = broom.velocity();
@@ -1012,8 +1033,14 @@ impl Objects {
         }
         object.set_scale(scale);
         object.receive_note(accepted.note);
-        // ⛄ 친구가 던진 눈덩이도 눈덩이 수에 듦
-        let origin = if accepted.kind.is_snowball() { Origin::Snow } else { Origin::Foreign };
+        // ⛄ 친구가 던진 눈덩이도 눈덩이 수에, 🔤 글자도 글자 수에 듦
+        let origin = if accepted.kind.is_snowball() {
+            Origin::Snow
+        } else if accepted.kind.is_letter() {
+            Origin::Letter
+        } else {
+            Origin::Foreign
+        };
         if self.admit(app, id, object, origin, sticker, icon.clone()) {
             self.set_icon(id, icon);
             self.set_icon_from(id, icon_from);

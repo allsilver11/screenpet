@@ -34,13 +34,13 @@ def test_build_window_is_called_only_by_the_worker():
 
 
 def test_game_loop_paths_never_build_or_wait_for_object_windows():
-    for name in ("spawn_own", "spawn_snowball", "spawn_carried", "deliver_toy", "admit_next_toss", "admit_poop", "admit", "tick", "attach_built"):
+    for name in ("spawn_own", "spawn_snowball", "spawn_letter", "spawn_carried", "deliver_toy", "admit_next_toss", "admit_poop", "admit", "tick", "attach_built"):
         body = _fn(name)
         assert "build_window(" not in body, name
         assert ".build()" not in body and "finish_quiet(" not in body, name
         # 창 배율은 창에 묻지 않고 (메인 스레드 왕복) 내 동물 배율로 시작
         assert "window.scale_factor()" not in body, name
-    for name in ("spawn_own", "spawn_snowball", "spawn_carried", "deliver_toy", "admit_next_toss", "admit_poop"):
+    for name in ("spawn_own", "spawn_snowball", "spawn_letter", "spawn_carried", "deliver_toy", "admit_next_toss", "admit_poop"):
         body = _fn(name)
         assert "self.dpi_hint" in body, name
         assert "self.admit(app, id, object," in body, name
@@ -121,3 +121,11 @@ def test_game_loop_gives_the_dpi_hint():
     assert LOOP.count("objects.set_dpi_hint(slots[OWN].dpi);") == 2
     i = LOOP.index("objects.refresh(&windows, &work_areas, now);")
     assert "objects.set_dpi_hint(slots[OWN].dpi);" in LOOP[i - 120 : i]
+
+
+def test_rascal_letters_become_objects_counted_on_their_own():
+    """🔤 말썽이가 쏟은 글자 중 바닥에 닿은 몇 개는 진짜 글자 물건: 게임 루프가 펫마다 꺼내 spawn_letter로 만들고, 글자 수(Origin::Letter)로 셈."""
+    assert "take_letter_drops()" in LOOP and "objects.spawn_letter(" in LOOP
+    assert "Origin::Letter" in _fn("spawn_letter")
+    for name in ("spawn_carried", "admit_next_toss"):
+        assert "is_letter()" in _fn(name), name

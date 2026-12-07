@@ -12,7 +12,7 @@
 //! - 🪄 Wand: ⚔️ Expelliarmus에 맞아 날아간 지팡이 (손 → 땅, k = 날아간 몫 — 일어날 때 손으로 돌아옴)
 //! - 💡 Glow: "Lumos!" 지팡이 끝의 밝은 불빛 (level = 밝기 0…1 — 덮개 창이 빛 번짐을 그림)
 //! - 🌑 Puff: "Nox!" 불이 꺼진 지팡이 끝에서 피어오르는 작은 검은 연기 (k = 퍼진 몫 0…1)
-//! - 😜 Bomb·Boom·Anger: 말썽이의 폭탄·펑·당한 펫의 화난 표시 · Pebble·Crack: 새총 돌멩이와 화면 금 · Net: 그물 · Letters: 창 옆면에서 쏟아진 글자 (그림일 뿐)
+//! - 😜 Bomb·Boom·Anger: 말썽이의 폭탄·펑·당한 펫의 화난 표시 · Pebble·Crack: 새총 돌멩이와 화면 금 · Net: 그물 · Letters: 창 옆면에서 쏟아진 글자 (그림일 뿐 — 바닥에 닿은 몇 개는 따로 글자 물건이 됨, object.rs LETTERS)
 //! - 🥚 Egg: 해그리드가 품은 용알 (crack = 금 간 몫) · 🐉 Hatchling: 알에서 깨어난 아기 용 (알 자리 둘레를 파닥파닥 날다 불 퐁 뿜고 사라짐)
 
 use serde::Serialize;

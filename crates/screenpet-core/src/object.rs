@@ -3,6 +3,7 @@
 //! 던지면 제 모양 그대로 빙글빙글 돌며 날아가고, 떨어진 뒤에도 굴러가다 마찰로 멈춰 가까운 면으로 누움 (모양과 무게는 tumble.rs).
 //! 던지기 전에 포스트잇을 붙일 수 있음: 받는 사람이 누르면 10초 보이고 영영 사라짐
 //! 대부분의 시간엔 잠들어 있음 (`is_asleep`): 앱은 창도 웹뷰도 건드리지 않음
+//! 🔤 말썽이가 창 옆면을 차서 쏟은 글자 몇 개도 물건 (ObjectKind::LETTERS): 저절로 사라지지 않고, 똥처럼 끌고 던지고 빗자루에 쓸림, 화면에 MAX_LETTERS개까지
 //! 🕸️ 거미집에 걸림 (spec 5부): 날거나 떨어지거나 구르다 보이는 거미집 안으로 들어오면 무조건 걸려 매달림 (Phase::Snagged) —
 //! "팅~" 출렁 (web::snag_spring) 뒤 살랑살랑, 거미집이 사라지거나 안 보이면 떨어지고 옮겨 가면 따라감, 잡아 끌면 빠지고 web::SNAG_IMMUNE_SECS 동안은 다시 안 걸림.
 //! 거미집 자리는 앱이 틱마다 set_webs로 알려 줌. 사용자가 잡은 것·동물이 든 것·회오리 속인 것은 안 걸림
@@ -100,6 +101,14 @@ pub enum ObjectKind {
     /// ⛄ 쌓인 눈을 커서로 문질러 뭉친 눈덩이 (snowball.rs) — 동물도 발밑 눈으로 뭉쳐 던짐. 메뉴에 없고 포스트잇을 못 붙임.
     /// 던지면 닿은 곳에서 퍽 부서지고 (동물에 맞으면 "brr!"), 살며시 놓으면 쉬다가 몇 분 뒤 녹음. 친구에게 던질 수 있음 (옛 버전은 모르는 물건이라 버림)
     Snowball,
+    /// 🔤 말썽이가 창 옆면을 뻥 차서 쏟아진 알록달록 글자 (brain_rascal_pranks.rs): 바닥에 닿은 몇 개가 물건으로 남음.
+    /// 장식 글자일 뿐 (창 내용과 상관없음). 메뉴에 없고 포스트잇을 못 붙임, 저절로 사라지지 않고 화면에 MAX_LETTERS개까지
+    LetterA,
+    LetterB,
+    LetterC,
+    LetterK,
+    LetterS,
+    LetterZ,
     /// 📌 흐물이가 작업표시줄(Dock)에서 끌어낸 앱 아이콘 장난감 (taskbar.rs): 그림은 열린 앱 하나의 아이콘을 베낀 것 (앱이 창에 넣음 — 그림 파일이 없음).
     /// 🔓 (v0.6.5, 사용자 결정) 친구에게 던지거나 들고 갈 수 있음 — 그때 아이콘 그림 칸이 같이 감 (icon::to_wire). ALL에는 없어 이름만 오면 받지 않고,
     /// 그림까지 확인될 때만 받음 (accept_toy_toss·accept_toy_carry). 메뉴에 없고 포스트잇을 못 붙임. 한 번에 하나, TOY_LIFE_SECS 뒤 저절로 사라짐
@@ -110,10 +119,12 @@ pub enum ObjectKind {
 pub const TOY_ID: &str = "app_icon";
 /// 화면에 있을 수 있는 장난감 수
 pub const MAX_TOYS: usize = 1;
+/// 🔤 화면에 있을 수 있는 글자 물건 수 (내 말썽이·손님·친구가 던진 것 모두) — 넘치면 가장 오래된 글자가 뿅
+pub const MAX_LETTERS: usize = 12;
 
 impl ObjectKind {
     /// 모든 물건 종류 (메뉴·그림 순서)
-    pub const ALL: [ObjectKind; 17] = [
+    pub const ALL: [ObjectKind; 23] = [
         ObjectKind::Can,
         ObjectKind::Paper,
         ObjectKind::Stone,
@@ -131,7 +142,15 @@ impl ObjectKind {
         ObjectKind::GiantPink,
         ObjectKind::GiantRainbow,
         ObjectKind::Snowball,
+        ObjectKind::LetterA,
+        ObjectKind::LetterB,
+        ObjectKind::LetterC,
+        ObjectKind::LetterK,
+        ObjectKind::LetterS,
+        ObjectKind::LetterZ,
     ];
+    /// 🔤 말썽이가 쏟는 글자 물건 (그림 순서)
+    pub const LETTERS: [ObjectKind; 6] = [ObjectKind::LetterA, ObjectKind::LetterB, ObjectKind::LetterC, ObjectKind::LetterK, ObjectKind::LetterS, ObjectKind::LetterZ];
     /// `물건 ▸` 메뉴로 꺼내는 쓰레기 (친구에게 10개씩 던지는 것도 이 중에서)
     pub const TRASH: [ObjectKind; 8] = [
         ObjectKind::Can,
@@ -169,6 +188,11 @@ impl ObjectKind {
         self == ObjectKind::Snowball
     }
 
+    /// 🔤 말썽이가 쏟은 글자: 따로 MAX_LETTERS개까지 셈
+    pub fn is_letter(self) -> bool {
+        matches!(self, ObjectKind::LetterA | ObjectKind::LetterB | ObjectKind::LetterC | ObjectKind::LetterK | ObjectKind::LetterS | ObjectKind::LetterZ)
+    }
+
     /// 거대한 돌·똥
     pub fn is_giant(self) -> bool {
         matches!(self, ObjectKind::GiantStone | ObjectKind::GiantPoop | ObjectKind::GiantPink | ObjectKind::GiantRainbow)
@@ -190,7 +214,7 @@ impl ObjectKind {
 
     /// 포스트잇을 붙일 수 있음: 쓰레기만 (똥은 사라지고, 거대한 것은 쪽지 창이 그림을 덮음)
     pub fn takes_postit(self) -> bool {
-        !self.is_poop() && !self.is_giant() && !self.is_toy() && !self.is_snowball()
+        !self.is_poop() && !self.is_giant() && !self.is_toy() && !self.is_snowball() && !self.is_letter()
     }
 
     /// 똥임: 수를 따로 세고, 저절로 사라지고, 바람에 구르지 않음
@@ -241,6 +265,12 @@ impl ObjectKind {
             ObjectKind::GiantPink => "giant_pink",
             ObjectKind::GiantRainbow => "giant_rainbow",
             ObjectKind::Snowball => "snowball",
+            ObjectKind::LetterA => "letter_a",
+            ObjectKind::LetterB => "letter_b",
+            ObjectKind::LetterC => "letter_c",
+            ObjectKind::LetterK => "letter_k",
+            ObjectKind::LetterS => "letter_s",
+            ObjectKind::LetterZ => "letter_z",
             ObjectKind::AppIcon => TOY_ID,
         }
     }
@@ -262,6 +292,12 @@ impl ObjectKind {
             ObjectKind::GiantPink => "💩 거대한 핑크 똥",
             ObjectKind::GiantRainbow => "💩 거대한 무지개 똥",
             ObjectKind::Snowball => "⛄ 눈덩이",
+            ObjectKind::LetterA => "🔤 글자 A",
+            ObjectKind::LetterB => "🔤 글자 B",
+            ObjectKind::LetterC => "🔤 글자 C",
+            ObjectKind::LetterK => "🔤 글자 K",
+            ObjectKind::LetterS => "🔤 글자 S",
+            ObjectKind::LetterZ => "🔤 글자 Z",
             ObjectKind::AppIcon => "📌 앱 아이콘 장난감",
         }
     }
@@ -334,6 +370,8 @@ impl ObjectKind {
             ObjectKind::AppIcon => (20.0, 60.0),
             // 동글동글하지만 눈이 붙어 조금만
             ObjectKind::Snowball => (10.0, 40.0),
+            // 통통한 플라스틱 글자: 안경만큼 조금
+            ObjectKind::LetterA | ObjectKind::LetterB | ObjectKind::LetterC | ObjectKind::LetterK | ObjectKind::LetterS | ObjectKind::LetterZ => (20.0, 60.0),
         }
     }
 }
@@ -1547,6 +1585,8 @@ pub enum Origin {
     Toy,
     /// ⛄ 눈덩이: 어디서 왔든 최대 MAX_SNOWBALLS개 (쓰레기 수에 들지 않음)
     Snow,
+    /// 🔤 말썽이가 쏟은 글자: 어디서 왔든 최대 MAX_LETTERS개 (쓰레기 수에 들지 않음)
+    Letter,
 }
 
 /// 화면 위 물건 수 지키기: 넘치면 그 쪽에서 가장 오래된 것을 내보냄
@@ -1557,6 +1597,7 @@ pub struct Roster {
     poops: VecDeque<u64>,
     toys: VecDeque<u64>,
     snow: VecDeque<u64>,
+    letters: VecDeque<u64>,
 }
 
 impl Roster {
@@ -1568,6 +1609,7 @@ impl Roster {
             Origin::Poop => (&mut self.poops, MAX_POOPS),
             Origin::Toy => (&mut self.toys, MAX_TOYS),
             Origin::Snow => (&mut self.snow, crate::snowball::MAX_SNOWBALLS),
+            Origin::Letter => (&mut self.letters, MAX_LETTERS),
         };
         list.push_back(id);
         if list.len() > max {
@@ -1579,7 +1621,7 @@ impl Roster {
 
     /// id를 뺌. 있었으면 true
     pub fn remove(&mut self, id: u64) -> bool {
-        for list in [&mut self.own, &mut self.foreign, &mut self.poops, &mut self.toys, &mut self.snow] {
+        for list in [&mut self.own, &mut self.foreign, &mut self.poops, &mut self.toys, &mut self.snow, &mut self.letters] {
             if let Some(i) = list.iter().position(|&x| x == id) {
                 list.remove(i);
                 return true;
@@ -1611,6 +1653,7 @@ impl Roster {
         self.poops.clear();
         self.toys.clear();
         self.snow.clear();
+        self.letters.clear();
     }
 }
 

@@ -1,9 +1,11 @@
 """물건 (쓰레기 장난감) — draw_pets.py 엔진으로 그린 128 칸 그림과 노란 포스트잇.
 
     python tools/draw_objects.py  → ui/objects/{can,paper,stone,glasses,computer,milk,shirt,umbrella,poop,pink,rainbow,pellets,snowball}.png (128×128)
+                                    + ui/objects/letter_{a,b,c,k,s,z}.png (128×128 — 🔤 말썽이가 창 옆면을 차서 쏟은 통통한 플라스틱 글자)
                                     + ui/objects/{giant_stone,giant_poop,giant_pink,giant_rainbow}.png (1024×1024 — 화면 높이의 80%까지 커지니 크게 그린다)
                                     + ui/objects/postit.png (40×40)
                                     + tools/preview/objects.png (128px 고양이 옆에 놓아 본 모습, 포스트잇 붙인 줄 포함)
+                                    + tools/preview/letters.png (🔤 글자 물건: 윗줄 96px, 아랫줄 말썽이 옆 바닥에 앱 크기로 흩어 놓은 모습)
 
 앱은 그림을 96 논리 px 칸에 맞춰 보이고, 쓰레기는 그 절반으로 그린다 (crates/screenpet-core/src/object.rs). 움직임은 그림을 더 그리지 않고
 CSS로 돌린다 (ui/object.js) — 그래서 그림 한 장이면 된다.
@@ -22,7 +24,7 @@ from math import ceil, hypot
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import draw_house  # noqa: E402
@@ -35,6 +37,7 @@ from sprite_spec import FRAME  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "ui" / "objects"
 PREVIEW = ROOT / "tools" / "preview" / "objects.png"
+LETTER_PREVIEW = ROOT / "tools" / "preview" / "letters.png"
 
 BOTTOM = 126.5
 POSTIT = 40
@@ -44,7 +47,8 @@ POSTIT_REACH = 20
 HULL_POINTS = 12
 
 # crates/screenpet-core/src/object.rs ObjectKind::id와 같은 이름, 같은 순서
-NAMES = ("can", "paper", "stone", "glasses", "computer", "milk", "shirt", "umbrella", "poop", "pink", "rainbow", "pellets", "giant_stone", "giant_poop", "giant_pink", "giant_rainbow", "snowball")
+NAMES = ("can", "paper", "stone", "glasses", "computer", "milk", "shirt", "umbrella", "poop", "pink", "rainbow", "pellets", "giant_stone", "giant_poop", "giant_pink", "giant_rainbow", "snowball",
+         "letter_a", "letter_b", "letter_c", "letter_k", "letter_s", "letter_z")
 # 🪨💩 거대한 물건 → 같은 모양의 작은 것. 아기 동물의 15배(화면 높이의 80%까지)로 보이니 GIANT_PX로 직접 그린다 (128을 키우면 흐릿하다)
 GIANTS = {"giant_stone": "stone", "giant_poop": "poop", "giant_pink": "pink", "giant_rainbow": "rainbow"}
 GIANT_PX = 1024
@@ -331,6 +335,65 @@ def draw_snowball(img):
 
 DRAW["snowball"] = draw_snowball
 
+# 🔤 글자 물건 → (글자, 앞면 색). 색은 쏟아지는 그림 글자 (ui/magic.js mgLetters cols)와 같다. 포스트잇은 없다
+LETTERS = {
+    "letter_a": ("A", (224, 48, 46)),
+    "letter_b": ("B", (47, 127, 224)),
+    "letter_c": ("C", (47, 184, 90)),
+    "letter_k": ("K", (240, 160, 32)),
+    "letter_s": ("S", (224, 74, 160)),
+    "letter_z": ("Z", (160, 74, 216)),
+}
+# 글자 앞면의 획 가운데 선이 드는 칸 (128 칸 좌표) · 획 굵기 · 옆면 두께 (오른쪽 아래로)
+GLYPH_BOX = (39, 57, 86, 110)
+GLYPH_STROKE = 13.5
+GLYPH_DEPTH = 5
+
+
+def _arc(cx, cy, rx, ry, a0, a1, n=18):
+    """(u, v) 칸 좌표의 타원 호 (도, 화면 좌표라 y가 아래로 — 270이 위)."""
+    from math import cos, radians, sin
+    return [(cx + rx * cos(radians(a0 + (a1 - a0) * i / n)), cy + ry * sin(radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+
+# 글자 획: (u, v) 0..1 칸 좌표의 꺾은선들 (끝은 둥글게). 굵은 획이라 가운데 선만 둔다
+GLYPHS = {
+    "A": [[(0.0, 1.0), (0.5, 0.0), (1.0, 1.0)], [(0.26, 0.64), (0.74, 0.64)]],
+    "B": [[(0.62, 0.48), (0.0, 0.48), (0.0, 0.0), (0.55, 0.0)] + _arc(0.55, 0.24, 0.33, 0.24, 270, 450)[1:],
+          [(0.0, 0.48), (0.0, 1.0), (0.6, 1.0)] + _arc(0.6, 0.74, 0.38, 0.26, 90, -90)[1:] + [(0.0, 0.48)]],
+    "C": [_arc(0.52, 0.5, 0.5, 0.5, 320, 40, 28)],
+    "K": [[(0.0, 0.0), (0.0, 1.0)], [(0.95, 0.0), (0.04, 0.6)], [(0.34, 0.4), (1.0, 1.0)]],
+    "S": [_arc(0.5, 0.26, 0.46, 0.26, 335, 90, 22) + _arc(0.5, 0.75, 0.48, 0.25, 270, 515, 22)[1:]],
+    "Z": [[(0.02, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]],
+}
+
+
+def side_colour(colour):
+    """글자 옆면 (두께) 색: 앞면을 어둡게."""
+    return mix(colour, LINE, 0.35)
+
+
+def letter_strokes(glyph, dx=0.0, dy=0.0, width=GLYPH_STROKE):
+    """글자 획 도형들 (칸에 맞춰 dx, dy만큼 옮겨)."""
+    x0, y0, x1, y1 = GLYPH_BOX
+    return [L([(x0 + (x1 - x0) * u + dx, y0 + (y1 - y0) * v + dy) for u, v in line], width) for line in GLYPHS[glyph]]
+
+
+def draw_letter(img, glyph, colour):
+    """🔤 통통한 플라스틱 글자: 오른쪽 아래로 두께(옆면)가 보이고, 앞면 왼쪽 위 가장자리가 밝게 빛난다. 바닥은 BOTTOM에 앉는다."""
+    side = side_colour(colour)
+    depth = [s for k in range(GLYPH_DEPTH + 1) for s in letter_strokes(glyph, k, k)]
+    # 옆면까지 한 덩어리로 외곽선, 그 위에 앞면 (앞면 가장자리엔 가는 선)
+    blob(img, depth, side, r=0.4, line=1.0)
+    front = blob(img, letter_strokes(glyph), colour, r=0.4, line=0.45, line_color=mix(colour, LINE, 0.6))
+    # 빛 받는 왼쪽 위 테두리: 앞면에서 오른쪽 아래로 민 앞면을 뺀 곳
+    rim = ImageChops.subtract(front, shapes(letter_strokes(glyph, 2.4, 2.4, GLYPH_STROKE - 1.0)))
+    paint(img, aa(rim), mix(colour, WHITE, 0.42))
+
+
+for _name, (_glyph, _colour) in LETTERS.items():
+    DRAW[_name] = (lambda g, c: lambda img: draw_letter(img, g, c))(_glyph, _colour)
+
 
 def art_px(name):
     """그림 한 변 (px)"""
@@ -431,6 +494,32 @@ def preview(arts, path=PREVIEW):
     im.save(path)
 
 
+def preview_letters(arts, path=LETTER_PREVIEW):
+    """🔤 글자 물건: 윗줄은 96px 칸, 아랫줄은 말썽이 (128px) 옆 바닥에 앱 크기 (쓰레기처럼 칸의 절반 = 48px)로 이리저리 누운 모습."""
+    cell, small = 96, 48
+    names = list(LETTERS)
+    w, h = cell * len(names), cell + 150
+    im = Image.new("RGBA", (w, h), (246, 242, 236, 255))
+    for i, name in enumerate(names):
+        im.alpha_composite(arts[name].resize((cell, cell), Image.LANCZOS), (i * cell, 0))
+    floor = h - 12
+    im.paste((206, 196, 182, 255), (0, floor, w, h))
+    sheet = ROOT / "ui" / "pets" / "rascal" / "sheet_adult.png"
+    if sheet.exists():
+        # 말썽이 시트는 2배 칸 (256) — 첫 칸을 128로
+        rascal = Image.open(sheet).convert("RGBA")
+        side = rascal.width // 4
+        im.alpha_composite(rascal.crop((0, 0, side, side)).resize((FRAME, FRAME), Image.LANCZOS), (8, floor - FRAME))
+    for i, (name, angle) in enumerate(zip(names, (0, 90, -8, -90, 10, 0))):
+        art = arts[name].resize((small, small), Image.LANCZOS).rotate(angle, resample=Image.BICUBIC)
+        box = art.getchannel("A").getbbox()
+        x = 150 + i * 62 + (i % 2) * 8
+        im.alpha_composite(art, (x, floor - box[3] + 1))
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+
+
 def convex_hull(points):
     """볼록 껍질 (앤드류), 화면 좌표에서 시계 방향."""
     pts = sorted(set(points))
@@ -496,7 +585,8 @@ def main():
         return
     arts = build()
     preview(arts)
-    print(f"wrote {len(arts)} images to {OUT_DIR} and {PREVIEW}")
+    preview_letters(arts)
+    print(f"wrote {len(arts)} images to {OUT_DIR}, {PREVIEW} and {LETTER_PREVIEW}")
 
 
 if __name__ == "__main__":

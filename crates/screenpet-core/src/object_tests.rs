@@ -990,8 +990,8 @@ fn poop_on_floor(kind: ObjectKind) -> (Object, World) {
 
 #[test]
 fn poops_are_foreign_validated_but_not_offered_in_the_menu() {
-    // ⛄ 눈덩이 하나 더
-    assert_eq!(ObjectKind::TRASH.len() + POOPS.len() + ObjectKind::GIANTS.len() + 1, ObjectKind::ALL.len());
+    // ⛄ 눈덩이 하나 더, 🔤 말썽이가 떨군 글자들
+    assert_eq!(ObjectKind::TRASH.len() + POOPS.len() + ObjectKind::GIANTS.len() + 1 + ObjectKind::LETTERS.len(), ObjectKind::ALL.len());
     for k in POOPS {
         assert!(k.is_poop());
         assert!(!ObjectKind::TRASH.contains(&k), "{k:?}");
@@ -2296,4 +2296,57 @@ fn a_held_object_or_poop_wipes_dementor_frost_where_it_is_rubbed() {
         assert!((x - o.body.x).abs() < 1e-9 && (y - (o.body.y - h / 2.0)).abs() < 1e-9, "{kind:?}: the middle of the thing");
         assert!(r > 0.0 && r <= hw, "{kind:?}: about the thing's own size ({r} vs {hw})");
     }
+}
+
+#[test]
+fn letters_are_known_kinds_but_not_on_the_menu_and_take_no_postit() {
+    assert!((4..=8).contains(&ObjectKind::LETTERS.len()));
+    for k in ObjectKind::LETTERS {
+        assert!(k.is_letter() && !k.is_poop() && !k.is_giant() && !k.is_toy() && !k.is_snowball(), "{k:?}");
+        assert!(k.id().starts_with("letter_"), "{k:?}");
+        assert_eq!(ObjectKind::from_id(k.id()), Some(k));
+        assert_eq!(k.wire_id(), k.id());
+        assert!(!ObjectKind::MENU.contains(&k) && !ObjectKind::TRASH.contains(&k));
+        assert!(!k.takes_postit());
+        assert!(k.label().starts_with("🔤"), "{k:?}");
+        let got = accept_toss(k.id(), None, Some("hi")).unwrap();
+        assert_eq!((got.kind, got.note), (k, None));
+    }
+    for k in ObjectKind::ALL.into_iter().filter(|k| !ObjectKind::LETTERS.contains(k)) {
+        assert!(!k.is_letter(), "{k:?}");
+    }
+}
+
+#[test]
+fn spilled_letters_lie_on_the_floor_for_good() {
+    for k in ObjectKind::LETTERS {
+        let (mut o, w) = poop_on_floor(k);
+        assert!(resting_on(&o, Owner::Ground(0)), "{k:?}");
+        run(&mut o, &w, 3600.0);
+        assert!(!o.expired(), "{k:?}: stays until swept away or cleared");
+    }
+}
+
+#[test]
+fn letters_are_grabbed_thrown_and_swept_like_poop() {
+    for k in ObjectKind::LETTERS {
+        let (mut o, w) = user_throw(k, (900.0, -600.0));
+        assert!(o.in_flight() && o.body.vx > 0.0, "{k:?}: thrown");
+        run(&mut o, &w, 6.0);
+        assert!(o.is_asleep(), "{k:?}: lands again");
+        assert!(o.sweep(-600.0, 0.0), "{k:?}: the broom pushes it");
+        assert!(o.in_flight() && o.body.vx < 0.0, "{k:?}");
+    }
+}
+
+#[test]
+fn only_a_dozen_letters_stay_on_screen() {
+    assert_eq!(MAX_LETTERS, 12);
+    let mut r = Roster::default();
+    for id in 0..MAX_LETTERS as u64 {
+        assert_eq!(r.add(id, Origin::Letter), None);
+    }
+    assert_eq!(r.add(99, Origin::Letter), Some(0), "the oldest poofs");
+    assert_eq!(r.own_count() + r.foreign_count(), 0, "letters are not trash");
+    assert!(r.remove(99));
 }

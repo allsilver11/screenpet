@@ -8,7 +8,7 @@
 //! - 👊 콕 찌르고 도망 (Sneak → Poke → Flee → Laugh): 가끔 (POKE_CALM_SECS마다까지) 같은 바닥 POKE_REACH 안의 펫 등 뒤로 살금살금 다가가 "bonk!" →
 //!   곧장 빠르게 달아남 ("catch me!"). 맞은 펫은 💢 "hey!" 하고 CHASE_SECS 동안 쫓아오다 (State::Peeved chase) 포기하고 씩씩 "grr!"
 //! - 💢 화난 표시: 째려보거나 쫓는 동안 (State::Peeved) 머리 위에 그림 (덮개 창 MagicFx::Anger — 마우스는 통과)
-//! - 💥 새총 화면 금 · 🦶 발 걸기 · 🥅 그물 · 🔤 창 옆면 차서 글자 와르르는 brain_rascal_pranks.rs (혼자여도 새총·글자 차기는 함)
+//! - 💥 새총 화면 금 · 🦶 발 걸기 · 🥅 그물 · 🔤 창 옆면 차서 글자 와르르 (몇 개는 진짜 글자 물건으로 남음)는 brain_rascal_pranks.rs (혼자여도 새총·글자 차기는 함)
 //! - 훅: sync_rascal (앱이 매 틱 동물 update 뒤에 — sync_lifts가 부름): 펑에 날리기·찔린 펫이 쫓기·쫓는 펫에게 말썽이 자리 알려 주기
 //!
 //! 주사위는 자기 주사위(RascalMood.rng)로 굴림 — 평소 동작과 다른 동물의 주사위 순서는 그대로.
@@ -190,6 +190,8 @@ pub struct RascalMood {
     pub(super) net_now: Option<(f64, f64, f64, f64)>,
     /// 🔤 쏟아진 글자
     pub(super) letters: Option<super::rascal_pranks::Letters>,
+    /// 🔤 바닥에 닿아 물건으로 남을 글자 (종류, 바닥 가운데 x, 떨어지기 시작할 y — 앱이 take_letter_drops로 한 번 꺼냄)
+    pub(super) letter_drops: Vec<(crate::object::ObjectKind, f64, f64)>,
 }
 
 impl RascalMood {
@@ -217,6 +219,7 @@ impl RascalMood {
             net: None,
             net_now: None,
             letters: None,
+            letter_drops: Vec::new(),
         }
     }
 }

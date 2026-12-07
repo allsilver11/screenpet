@@ -192,8 +192,8 @@ POOPS = ("poop", "pink", "rainbow", "pellets")
 
 
 def test_only_trash_takes_post_its():
-    # ⛄ 눈덩이도 포스트잇이 없다 (코어 takes_postit)
-    assert set(d.POSTIT_AT) == set(d.NAMES) - set(POOPS) - set(d.GIANTS) - {"snowball"}
+    # ⛄ 눈덩이도, 🔤 말썽이가 쏟은 글자도 포스트잇이 없다 (코어 takes_postit)
+    assert set(d.POSTIT_AT) == set(d.NAMES) - set(POOPS) - set(d.GIANTS) - {"snowball"} - set(d.LETTERS)
 
 
 @pytest.mark.parametrize("name", ["poop", "pink", "rainbow"])
@@ -388,3 +388,68 @@ def test_giant_windows_start_click_through_and_are_capped():
     assert "if self.click_through {" in attach and "set_click_through(&window, true)" in attach
     # 붙이고 나서야 제자리로 옮김 (그때까지 화면 밖)
     assert attach.index("set_click_through(&window, true)") < attach.index("self.last_pos = None")
+
+
+# ---- 🔤 말썽이가 창 옆면을 차서 쏟은 글자 물건: 통통한 알록달록 플라스틱 글자 ----
+
+
+def test_letters_are_named_like_the_core_and_coloured_like_the_spill():
+    assert list(d.LETTERS) == ["letter_a", "letter_b", "letter_c", "letter_k", "letter_s", "letter_z"]
+    assert all(name in d.NAMES for name in d.LETTERS)
+    rs = (ROOT / "crates" / "screenpet-core" / "src" / "object.rs").read_text(encoding="utf-8")
+    assert "pub const LETTERS: [ObjectKind; 6]" in rs
+    # 쏟아지는 그림 글자 (ui/magic.js mgLetters)와 같은 색
+    js = (ROOT / "ui" / "magic.js").read_text(encoding="utf-8")
+    cols = re.search(r"const cols = \[(.*?)\];", js[js.index("function mgLetters"):]).group(1)
+    for name, (glyph, colour) in d.LETTERS.items():
+        assert glyph == name[-1].upper()
+        assert "#%02x%02x%02x" % colour in cols, name
+
+
+@pytest.mark.parametrize("name", list(d.LETTERS))
+def test_a_letter_is_a_bright_chunky_letter_in_its_own_colour(built, name):
+    _, arts = built
+    px = _opaque(arts[name])
+    want = np.array(d.LETTERS[name][1])
+    # 대부분 제 색 (앞면) 또는 그 색의 어두운 옆면 — 회색·흰 덩어리가 아니다
+    front = np.abs(px - want).sum(axis=1) < 40
+    assert front.mean() > 0.35, front.mean()
+    assert (px.max(axis=1) - px.min(axis=1)).mean() > 80, "bright, saturated plastic"
+    # 통통함: 글자 획 (앞면)이 굵어 칸(bbox)의 꽤 많은 부분을 채운다, 그래도 네모 블록은 아니다
+    face = _face(arts[name], name)
+    ys, xs = face.nonzero()
+    fill = face.sum() / ((ys.max() - ys.min() + 1) * (xs.max() - xs.min() + 1))
+    assert 0.3 < fill < 0.8, fill
+
+
+@pytest.mark.parametrize("name", list(d.LETTERS))
+def test_a_letter_has_a_darker_3d_side_toward_the_bottom_right(built, name):
+    _, arts = built
+    arr = np.asarray(arts[name]).astype(int)
+    colour = np.array(d.LETTERS[name][1])
+    side = np.array(d.side_colour(d.LETTERS[name][1]))
+    opaque = arr[:, :, 3] > 200
+    is_side = opaque & (np.abs(arr[:, :, :3] - side).sum(axis=2) < 30)
+    is_front = opaque & (np.abs(arr[:, :, :3] - colour).sum(axis=2) < 30)
+    assert is_side.sum() > 80 and is_front.sum() > 400, (is_side.sum(), is_front.sum())
+    sy, sx = is_side.nonzero()
+    fy, fx = is_front.nonzero()
+    assert sy.mean() > fy.mean() and sx.mean() > fx.mean(), "the side shows below and to the right"
+
+
+def _face(art, name):
+    """글자 앞면 (제 색이거나 밝은 테두리) 자리"""
+    arr = np.asarray(art).astype(int)
+    colour = np.array(d.LETTERS[name][1])
+    near = np.abs(arr[:, :, :3] - colour).sum(axis=2) < 40
+    rim = np.abs(arr[:, :, :3] - np.array(d.mix(d.LETTERS[name][1], d.WHITE, 0.42))).sum(axis=2) < 40
+    return (arr[:, :, 3] > 200) & (near | rim)
+
+
+def test_letters_are_different_shapes(built):
+    _, arts = built
+    masks = {n: _face(arts[n], n) for n in d.LETTERS}
+    names = list(masks)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            assert (masks[a] ^ masks[b]).sum() > 0.25 * min(masks[a].sum(), masks[b].sum()), (a, b)
