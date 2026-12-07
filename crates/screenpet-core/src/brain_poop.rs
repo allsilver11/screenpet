@@ -9,7 +9,7 @@ use super::*;
 use crate::poop::{self, PoopSpot};
 
 /// 꽈당: 미끄러지는 동안 Fall, 그다음 Land, 끝에 Annoyed로 투덜 (남은 시간 기준)
-const SLIP_SECS: f64 = 1.7;
+pub(super) const SLIP_SECS: f64 = 1.7;
 const SLIP_LAND_FROM: f64 = 1.0;
 const SLIP_GRUMPY_FROM: f64 = 0.75;
 /// 미끄러지는 처음 속도 (크기 128 기준 px/s, 점점 느려짐)

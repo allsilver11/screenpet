@@ -10,6 +10,8 @@
   👊 sneak — 어깨를 움츠리고 까치발로 살금살금 (두 손은 가슴 앞에 오므림) · poke — 주먹을 뒤로 뺐다가 콕! (한 번)
   💣 toss — 후드 주머니에서 까만 폭탄을 꺼내 → 어깨 뒤로 젖혔다가 → 휙 던짐 (한 번, 셋째 칸에 손을 뗌 — 날아가는 폭탄은 앱 덮개 창)
   😆 laugh — 배를 잡고 뒤로 젖혀 깔깔 (2칸 반복)
+  🦶 trip — 뒷짐 지고 몸을 뒤로 젖히며 가까운 발을 앞으로 쓱 내밂 (한 번, 2칸 — 발 걸기·창 옆면 차기)
+  💥 sling — 앞모습: 뒷주머니 새총을 꺼내 들고 → 화면 쪽으로 고무줄을 당겨 한쪽 눈 찡긋 → 퓽! (한 번, 3칸 — 돌멩이·금은 앱 덮개 창)
 """
 
 import math
@@ -275,8 +277,64 @@ def rc_laugh(sp, i):
                      arm_bend=[(0, 1), (0, 1)], eyes="tight", mouth="big", robe=dict(a=-6, flap=0.8 * i), fx=fx)
 
 
-RASCAL_ANIMS = ["sneak", "poke", "toss", "laugh"]  # = Rust manifest::RASCAL_ANIMS
-RASCAL_POSES = wz.poses_for(RASCAL_LOOK, {"sneak": rc_sneak, "poke": rc_poke, "toss": rc_toss, "laugh": rc_laugh})
+def rc_trip(sp, i):
+    """🦶 발 걸기·창 차기 (한 번, 2칸): 먼 발로 버티고 몸을 뒤로 젖혀 뒷짐을 진 채 가까운 발을 앞으로 쓱 (0 = 반쯤, 1 = 쭉 — 발끝을 살짝 듦),
+    눈은 발끝을 흘깃, 씩 웃음."""
+    s = wz.ws()
+    k = [0.6, 1.0][i]
+    hip = wz.H(wz.SIDE_CX - 8, s["leg"] * (0.2 + 0.25 * k))
+    rot = -10.0 - 6.0 * k
+    foot = (hip[0] + s["leg"] * (0.7 + 0.35 * k) + 6.0 * k, wz.foot_y() - 1.0 - 1.5 * k)
+    legs = [wz.floor_at(hip[0] - 3), wz.reach(hip, foot, s["leg"], 1.0)]
+    sh = wz.shoulders("side", hip, rot)
+    back = (hip[0] - s["tw"] * 0.9, hip[1] - s["th"] * 0.35)
+    arms = [wz.reach(sh[0], back, s["arm"], 1.0), wz.reach(sh[1], (back[0] + 2, back[1] + 1), s["arm"], 1.0)]
+    return wz.wizard(hip=hip, legs=legs, leg_bend=[(1, -0.6), (1, 0.2)], rot=rot, head_rot=8, arms=arms, arm_bend=[(-1, 0.4), (-1, 0.4)],
+                     arms_behind=True, eyes="happy" if i else "dot", look_=(1.2, 1.2), mouth="smirk", robe=dict(a=-6))
+
+
+def sling_fx(fork, pouch, r, *, shot=False):
+    """💥 정면으로 겨눈 새총 (fx 목록): 손잡이 + Y자 갈래 (fork = 갈래가 갈라지는 자리) + 빨간 고무줄 (pouch = 당긴 가죽 주머니 자리 — 돌멩이 하나).
+    shot이면 고무줄이 갈래 사이로 곧게 퉁 + 앞으로 나가는 동그라미 물결."""
+    w = max(2.0, r * 0.3)
+    base = (fork[0], fork[1] + r * 1.3)
+    tips = [(fork[0] - r * 0.8, fork[1] - r * 1.1), (fork[0] + r * 0.8, fork[1] - r * 1.1)]
+    wood = [L([base, fork], w), L([fork, tips[0]], w * 0.85), L([fork, tips[1]], w * 0.85)]
+    fx = [(wood, WOOD, 1.0), ([L([base, fork], w * 0.35)], WOOD_DARK, 0)]
+    if shot:
+        fx.append(([L([tips[0], ((tips[0][0] + tips[1][0]) / 2, tips[0][1] + 1.0), tips[1]], 1.2)], RUBBER, 0))
+        mid = (fork[0], fork[1] - r * 0.5)
+        fx += [([L(dp.arc(*mid, r * k, r * k * 0.8, 0, 360, 24), 1.0)], dp.SPEED, 0) for k in (0.6, 1.1)]
+        fx += dp.sparkle_fx(mid[0] + r * 1.4, mid[1] - r * 0.9, r * 0.5)
+    else:
+        fx.append(([L([tips[0], pouch], 1.2), L([tips[1], pouch], 1.2)], RUBBER, 0))
+        fx.append(([C(*pouch, r * 0.38)], (150, 140, 130), 0.8))
+    return fx
+
+
+def rc_sling(sp, i):
+    """💥 새총 (앞모습, 한 번, 3칸): 0 = 뒷주머니에서 꺼낸 새총을 가슴 앞에 들고 씩 · 1 = 화면 쪽으로 겨누고 고무줄을 볼까지 당겨 한쪽 눈 찡긋 ·
+    2 = 퓽! 고무줄이 퉁 튀고 동그라미 물결 (돌멩이·금은 앱 덮개 창)."""
+    s = wz.ws()
+    hip = wz.F([0.0, -0.6, 0.6][i])
+    sh = wz.shoulders("front", hip, 0.0)
+    hc = wz.head_center("front", hip)
+    chest = hc[1] + s["hry"] + s["th"] * 0.15
+    r = max(4.0, s["hrx"] * 0.26)
+    if i == 0:
+        fork = (sh[1][0] + 4, chest + 2)
+        arms = [("a", 16, 0.95), wz.reach(sh[1], (fork[0], fork[1] + r * 1.2), s["arm"], 1.0)]
+        return wz.front(hip=hip, arms=arms, arm_bend=[(-1, 0.3), (1, 0.5)], eyes="happy", mouth="smirk", arms_front=True,
+                        fx=sling_fx(fork, (fork[0], fork[1] - r * 0.6), r))
+    fork = (64.0 + s["tw"] * 0.55, chest - 1)
+    pouch = (64.0 - s["tw"] * 0.55, chest - r * 0.2)
+    arms = [wz.reach(sh[0], (pouch[0] - (0 if i == 1 else 4), pouch[1] + 1), s["arm"], 1.0), wz.reach(sh[1], (fork[0], fork[1] + r * 1.2), s["arm"], 1.0)]
+    return wz.front(hip=hip, arms=arms, arm_bend=[(1, 0.5), (-1, 0.5)], eyes="wink" if i == 1 else "happy", mouth="smirk" if i == 1 else "big",
+                    open_hand=(i == 2, False), arms_front=True, fx=sling_fx(fork, pouch, r, shot=i == 2))
+
+
+RASCAL_ANIMS = ["sneak", "poke", "toss", "laugh", "trip", "sling"]  # = Rust manifest::RASCAL_ANIMS
+RASCAL_POSES = wz.poses_for(RASCAL_LOOK, {"sneak": rc_sneak, "poke": rc_poke, "toss": rc_toss, "laugh": rc_laugh, "trip": rc_trip, "sling": rc_sling})
 SIZE = 0.85  # 해리·헤르미온느와 같은 꼬마 키
 
 RASCAL = Species(
@@ -299,9 +357,9 @@ register()
 def preview(by_stage, path, bg=(255, 255, 255)):
     """5단계 × 대표 동작 + 특기 동작 (밝은·어두운 바탕)."""
     names = [("idle", 0), ("walk", 0), ("run", 1), ("sit_front", 0), ("wave", 1), ("eat", 0), ("sleep", 0), ("hungry", 0), ("roll", 0),
-             ("sneak", 0), ("poke", 1), ("toss", 1), ("toss", 2), ("laugh", 0), ("climb", 0), ("slide", 0)]
+             ("sneak", 0), ("poke", 1), ("toss", 1), ("toss", 2), ("laugh", 0), ("trip", 1), ("sling", 1), ("climb", 0), ("slide", 0)]
     rows = [(st, by_stage, st) for st in STAGES]
-    dp.preview_poses([(bg, rows), ((40, 44, 52), rows)], names, path, zoom=("sit_front", "toss"), bg=bg)
+    dp.preview_poses([(bg, rows), ((40, 44, 52), rows)], names, path, zoom=("sit_front", "toss", "sling"), bg=bg)
 
 
 def main():

@@ -21,7 +21,7 @@ from sprite_spec import ANIMS, OPTIONAL_ANIMS, STAGES, sheet_128
 ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = ROOT / "ui" / "pets" / "rascal"
 STANDING = ("walk", "idle", "look", "sit_front", "wave", "tilt", "heart", "tickle", "hungry", "eat", "level_up", "sleep", "annoyed", "sneak",
-            "poke", "toss", "laugh")
+            "poke", "toss", "laugh", "trip", "sling")
 
 
 @pytest.fixture(scope="module")
@@ -47,9 +47,10 @@ def near(im, col, tol=40):
 
 def test_registered_with_climb_and_the_rascal_rows_at_the_end():
     assert draw_pets.SPECIES["rascal"] is dr.RASCAL
-    assert [o[0] for o in OPTIONAL_ANIMS[-4:]] == dr.RASCAL_ANIMS == ["sneak", "poke", "toss", "laugh"]  # 맨 끝에 이어 붙인다
+    assert [o[0] for o in OPTIONAL_ANIMS[-6:]] == dr.RASCAL_ANIMS == ["sneak", "poke", "toss", "laugh", "trip", "sling"]  # 맨 끝에 이어 붙인다
     assert names(dr.RASCAL) == [a for a, *_ in ANIMS] + ["climb", "slide", "lookup"] + wz.PRANK_ANIMS + dr.RASCAL_ANIMS
-    assert [o[1:] for o in OPTIONAL_ANIMS[-4:]] == [(4, 6, True, False), (2, 4, False, False), (3, 4, False, False), (2, 5, True, False)]
+    assert [o[1:] for o in OPTIONAL_ANIMS[-6:]] == [(4, 6, True, False), (2, 4, False, False), (3, 4, False, False), (2, 5, True, False),
+                                                    (2, 4, False, False), (3, 4, False, True)]  # 🦶 trip 한 번 · 💥 sling 앞모습 한 번
 
 
 def test_every_frame_is_drawn_inside_the_cell(out):
@@ -65,7 +66,7 @@ def test_manifest_is_a_christmas_prankster_who_loves_pizza(out):
     assert m["favorite_food"] == {"emoji": "🍕", "name": "피자"}
     assert m["prankster"] is True and m["house"] == "xmas" and m["personality"] == "playful"
     assert m["juggler"] is True and m["pranks"] == ["hoist", "hide"] and "spells" not in m and "broom_rider" not in m
-    for key in ("chatter", "heads_up", "hehe", "bonk", "catch_me"):
+    for key in ("chatter", "heads_up", "hehe", "bonk", "catch_me", "oops", "gotcha", "kick"):
         assert m["speech"][key] and all(len(s) <= 20 and s.isascii() for s in m["speech"][key]), key
     assert "bonk!" in m["speech"]["bonk"] and "catch me!" in m["speech"]["catch_me"]
     assert m["stage_size"] == dict.fromkeys(STAGES, dr.SIZE) and dr.SIZE == 0.85
@@ -93,7 +94,7 @@ def test_beanie_with_pompom_brown_hair_orange_hoodie_blue_shorts_red_sneakers(ou
 
 @pytest.mark.parametrize("st", STAGES)
 def test_side_views_face_right(out, st):
-    for anim in ("walk", "idle", "sneak", "poke", "toss"):
+    for anim in ("walk", "idle", "sneak", "poke", "toss", "trip"):
         im = frame(out, st, anim, 0)
         a = np.asarray(im.getchannel("A")) > 128
         nape = np.nonzero(near(im, dr.HAIR, 24))[1]  # 털모자 아래 뒤통수·목덜미 머리는 뒤쪽 (왼쪽)
@@ -130,3 +131,23 @@ def test_back_view_head_covers_the_arms(monkeypatch, look):
                     assert all(p.base != look.skin for p in parts[:-1]), st
     finally:
         wz._LOOK.pop("cur", None)
+
+
+
+@pytest.mark.parametrize("st", STAGES)
+def test_trip_sticks_the_near_foot_out_in_front(out, st):
+    """🦶 발 걸기: 쭉 내민 칸은 털모자 가운데보다 운동화 끝이 서 있을 때보다 훨씬 앞 (오른쪽)."""
+    def toe(im):
+        return np.nonzero(near(im, dr.SNEAKER, 40)[100:])[1].max() - np.nonzero(near(im, dr.BEANIE, 30))[1].mean()
+    assert toe(frame(out, st, "trip", 1)) > toe(frame(out, st, "idle", 0)) + 10, st
+
+
+@pytest.mark.parametrize("st", STAGES)
+def test_sling_aims_a_slingshot_at_the_screen_and_lets_go(out, st):
+    """💥 새총 (앞모습): 세 칸 모두 나무 Y자 새총을 들고, 쏜 칸에만 노란 반짝 · 운동화 둘이 좌우로 (앞모습)."""
+    wood = [near(frame(out, st, "sling", i), dr.WOOD, 40).sum() for i in range(3)]
+    assert min(wood) > 5, wood
+    spark = [near(frame(out, st, "sling", i), (255, 222, 92), 50).sum() for i in range(3)]
+    assert spark[2] > 5 and spark[0] == spark[1] == 0, spark
+    xs = np.nonzero(near(frame(out, st, "sling", 1), dr.SNEAKER, 40)[108:127])[1]
+    assert (xs < 64).sum() > 3 and (xs > 64).sum() > 3, st

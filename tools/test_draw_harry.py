@@ -42,7 +42,7 @@ def near(im, col, tol=40):
 
 def test_registered_with_climb_and_the_wizard_rows_at_the_end():
     assert draw_pets.SPECIES["harry"] is dh.HARRY
-    assert [o[0] for o in OPTIONAL_ANIMS[-20:-13]] == WIZARD  # 그 뒤는 🧔 해그리드 (test_draw_hagrid.py) · 🛡️ 무쇠인간 (test_draw_musoe.py) · 😜 말썽이 (test_draw_rascal.py)
+    assert [o[0] for o in OPTIONAL_ANIMS[-22:-15]] == WIZARD  # 그 뒤는 🧔 해그리드 (test_draw_hagrid.py) · 🛡️ 무쇠인간 (test_draw_musoe.py) · 😜 말썽이 (test_draw_rascal.py)
     assert wz.BROOM_ANIMS == ["broom"] and wz.SPELL_ANIMS == ["cast"]
     assert wz.PRANK_ANIMS == ["lift", "hold", "carry", "throw", "strain", "present", "slump", "peek"]  # 😜 흐물이 장난 (들고 던지기 · 🙆 들기 · 🫣 숨바꼭질)
     assert names(dh.HARRY) == [a for a, *_ in ANIMS] + ["climb", "slide", "lookup"] + wz.PRANK_ANIMS + ["broom", "cast"]

@@ -12,6 +12,7 @@
 //! - 🪄 Wand: ⚔️ Expelliarmus에 맞아 날아간 지팡이 (손 → 땅, k = 날아간 몫 — 일어날 때 손으로 돌아옴)
 //! - 💡 Glow: "Lumos!" 지팡이 끝의 밝은 불빛 (level = 밝기 0…1 — 덮개 창이 빛 번짐을 그림)
 //! - 🌑 Puff: "Nox!" 불이 꺼진 지팡이 끝에서 피어오르는 작은 검은 연기 (k = 퍼진 몫 0…1)
+//! - 😜 Bomb·Boom·Anger: 말썽이의 폭탄·펑·당한 펫의 화난 표시 · Pebble·Crack: 새총 돌멩이와 화면 금 · Net: 그물 · Letters: 창 옆면에서 쏟아진 글자 (그림일 뿐)
 //! - 🥚 Egg: 해그리드가 품은 용알 (crack = 금 간 몫) · 🐉 Hatchling: 알에서 깨어난 아기 용 (알 자리 둘레를 파닥파닥 날다 불 퐁 뿜고 사라짐)
 
 use serde::Serialize;
@@ -66,6 +67,14 @@ pub enum MagicFx {
     Boom { x: f64, y: f64, size: f64, k: f64 },
     /// 😜 💢 화난 표시: 머리 위 (x, y), 크기 size, t = 초 (살짝 들썩)
     Anger { x: f64, y: f64, size: f64, t: f64 },
+    /// 😜 💥 새총 돌멩이: 가운데 (x, y), 지름 size (화면 쪽으로 다가올수록 커짐), k = 날아온 몫 0…1
+    Pebble { x: f64, y: f64, size: f64, k: f64 },
+    /// 😜 💥 만화 금 간 유리: 가운데 (x, y — 작은 구멍), 지름 size, seed = 금 모양 씨앗, alpha = 보이는 몫 (끝에 흐려짐)
+    Crack { x: f64, y: f64, size: f64, seed: u32, alpha: f64 },
+    /// 😜 🥅 그물: 날아가는 중엔 가운데 (x, y)에서 k (0…1)만큼 펼쳐짐, 내려앉으면 (k = 1) 바닥 가운데 (x, y)에 폭 w·높이 h로 덮음, tear = 찢어진 몫 0…1
+    Net { x: f64, y: f64, w: f64, h: f64, k: f64, tear: f64 },
+    /// 😜 🔤 창 옆면 (x, y)에서 dir 쪽 (±1)으로 쏟아져 바닥 floor에 통통 튀는 알록달록 글자 (크기 size, t = 쏟아진 뒤 초, seed = 글자·색 씨앗 — 만들어 낸 글자)
+    Letters { x: f64, y: f64, floor: f64, dir: f64, size: f64, t: f64, seed: u32 },
 }
 
 impl MagicFx {
@@ -74,6 +83,10 @@ impl MagicFx {
         match *self {
             MagicFx::Bolt { from, .. } | MagicFx::Wand { from, .. } | MagicFx::Soul { from, .. } => from,
             MagicFx::Glow { x, y, .. } | MagicFx::Puff { x, y, .. } | MagicFx::FrostWipe { x, y, .. } | MagicFx::Bomb { x, y, .. } | MagicFx::Anger { x, y, .. } => (x, y),
+            MagicFx::Pebble { x, y, .. } | MagicFx::Crack { x, y, .. } => (x, y),
+            // 옆면 바로 바깥 · 그물 바닥 가운데 조금 위
+            MagicFx::Letters { x, y, dir, .. } => (x + dir, y),
+            MagicFx::Net { x, y, .. } => (x, y - 1.0),
             MagicFx::Boom { x, y, .. } => (x, y - 1.0),
             MagicFx::Duel { clash, .. } => clash,
             MagicFx::Snake { x, y, .. } | MagicFx::Stag { x, y, .. } | MagicFx::Otter { x, y, .. } | MagicFx::Egg { x, y, .. } | MagicFx::Hatchling { x, y, .. } | MagicFx::Campfire { x, y, .. } => (x, y - 1.0),
@@ -140,6 +153,23 @@ impl MagicFx {
                 let (x, y) = at((x, y));
                 MagicFx::Anger { x, y, size: size * scale, t }
             }
+            MagicFx::Pebble { x, y, size, k } => {
+                let (x, y) = at((x, y));
+                MagicFx::Pebble { x, y, size: size * scale, k }
+            }
+            MagicFx::Crack { x, y, size, seed, alpha } => {
+                let (x, y) = at((x, y));
+                MagicFx::Crack { x, y, size: size * scale, seed, alpha }
+            }
+            MagicFx::Net { x, y, w, h, k, tear } => {
+                let (x, y) = at((x, y));
+                MagicFx::Net { x, y, w: w * scale, h: h * scale, k, tear }
+            }
+            MagicFx::Letters { x, y, floor, dir, size, t, seed } => {
+                let (lx, ly) = at((x, y));
+                let (_, fy) = at((x, floor));
+                MagicFx::Letters { x: lx, y: ly, floor: fy, dir, size: size * scale, t, seed }
+            }
         }
     }
 }
@@ -164,6 +194,18 @@ mod tests {
             let m = fx.mapped(|(x, y)| (x * 2.0, y * 2.0), 0.5);
             assert_eq!(serde_json::to_value(m).unwrap()["size"], 1.5);
         }
+        // 😜 새총 돌멩이 · 금 · 그물 · 글자
+        let at = |(x, y): (f64, f64)| (x / 2.0, y / 2.0);
+        let c = MagicFx::Crack { x: 10.0, y: 20.0, size: 8.0, seed: 7, alpha: 0.5 };
+        assert_eq!(serde_json::to_value(c).unwrap()["kind"], "crack");
+        assert_eq!(c.mapped(at, 0.5), MagicFx::Crack { x: 5.0, y: 10.0, size: 4.0, seed: 7, alpha: 0.5 });
+        assert_eq!(serde_json::to_value(MagicFx::Pebble { x: 1.0, y: 1.0, size: 2.0, k: 0.5 }).unwrap()["kind"], "pebble");
+        let n = MagicFx::Net { x: 10.0, y: 20.0, w: 8.0, h: 4.0, k: 1.0, tear: 0.0 };
+        assert_eq!(n.mapped(at, 0.5), MagicFx::Net { x: 5.0, y: 10.0, w: 4.0, h: 2.0, k: 1.0, tear: 0.0 });
+        let l = MagicFx::Letters { x: 10.0, y: 20.0, floor: 40.0, dir: -1.0, size: 8.0, t: 1.0, seed: 3 };
+        assert_eq!(serde_json::to_value(l).unwrap()["kind"], "letters");
+        assert_eq!(l.mapped(at, 0.5), MagicFx::Letters { x: 5.0, y: 10.0, floor: 20.0, dir: -1.0, size: 4.0, t: 1.0, seed: 3 });
+        assert_eq!(l.anchor(), (9.0, 20.0), "옆면 바로 바깥 모니터");
         let h = serde_json::to_value(MagicFx::Hatchling { x: 0.0, y: 0.0, size: 1.0, t: 0.5, len: 5.0, dir: -1.0 }).unwrap();
         assert_eq!((h["kind"].as_str(), h["len"].as_f64()), (Some("hatchling"), Some(5.0)));
         let w = serde_json::to_value(MagicFx::Wand { from: (0.0, 0.0), to: (5.0, 5.0), k: 0.5, size: 3.0 }).unwrap();

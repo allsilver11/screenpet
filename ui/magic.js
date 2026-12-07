@@ -22,7 +22,13 @@
 //     bomb  {x, y, size, fuse, t}                😜 말썽이의 만화 폭탄 (가운데 x, y — 지름 size) — 까만 공 + 윤기 + 꼭지 + 타들어 가는 심지 (fuse 1…0)와 끝의 반짝 불꽃
 //     boom  {x, y, size, k}                      😜 펑 (바닥 가운데 x, y) — 하얀·노란 연기 뭉게 + 튀는 별 + "BOOM" 글자가 커졌다가 흐려짐 (k 0…1)
 //     anger {x, y, size, t}                      😜 💢 말썽이에게 당한 펫 머리 위 화난 표시 — 빨간 네 갈래 꺾쇠, 살짝 들썩
-// CPU를 아끼는 규칙: 움직이는 효과 (빛줄기·뱀·사슴·흐려짐·펑)가 있는 동안만 requestAnimationFrame. 서리만 있으면 받을 때 한 번만 그림.
+//     pebble {x, y, size, k}                     😜 💥 새총 돌멩이 — 화면 쪽으로 다가오며 커지는 회색 돌 (k 0…1)
+//     crack {x, y, size, seed, alpha}            😜 💥 만화 금 간 유리 — 작은 구멍 + 거미줄 같은 금 (seed로 모양) + 반짝, alpha만큼 (7초 중 끝 1초에 흐려짐)
+//     net {x, y, w, h, k, tear}                  😜 🥅 그물 — 날아가는 중 (k < 1)엔 펼쳐지는 그물 조각, 내려앉으면 바닥 (x, y)에 폭 w·높이 h 둥근 그물 + 추,
+//                                                tear (0…1)만큼 찢어지며 흐려짐
+//     letters {x, y, floor, dir, size, t, seed}  😜 🔤 창 옆면 (x, y)에서 dir 쪽으로 쏟아져 바닥 floor에 통통 튀다 흐려지는 알록달록 글자
+//                                                (seed로 만들어 낸 글자 — 창 내용과 상관없음)
+// CPU를 아끼는 규칙: 움직이는 효과 (빛줄기·뱀·사슴·흐려짐·펑)가 있는 동안만 requestAnimationFrame. 서리·금·내려앉은 그물만 있으면 받을 때 한 번만 그림.
 // 한 번에 MG_MAX개까지. 브라우저에서 trail.html?magic=1로 앱 없이 볼 수 있음 (결투·사슴·수달·영혼 줄기·뱀·서리).
 
 const MG_MAX = 24;
@@ -34,7 +40,10 @@ const MG_POP_SECS = 0.6;
 const MG_RED = ["rgba(255,70,60,", "rgba(255,200,190,"];
 const MG_GREEN = ["rgba(60,230,90,", "rgba(210,255,200,"];
 const MG_GOLD = ["rgba(255,196,60,", "rgba(255,246,200,"];
-const MG_KINDS = ["bolt", "duel", "snake", "stag", "otter", "soul", "frost", "frost_wipe", "egg", "hatchling", "campfire", "wand", "glow", "puff", "bomb", "boom", "anger"];
+const MG_KINDS = ["bolt", "duel", "snake", "stag", "otter", "soul", "frost", "frost_wipe", "egg", "hatchling", "campfire", "wand", "glow", "puff", "bomb", "boom", "anger", "pebble", "crack", "net", "letters"];
+// 🔤 글자가 쏟아져 사라지기까지 (초 — 코어 LETTER_SECS) · 한 무더기 글자 수
+const MG_LETTER_SECS = 4.5;
+const MG_LETTER_N = 16;
 
 const mgCanvas = document.getElementById("magic");
 const mgCtx = mgCanvas.getContext("2d");
@@ -67,6 +76,12 @@ function mgOk(f) {
   if (f.kind === "bomb") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.fuse) && Number.isFinite(f.t);
   if (f.kind === "boom") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 4000 && Number.isFinite(f.k);
   if (f.kind === "anger") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.t);
+  if (f.kind === "pebble") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.k);
+  if (f.kind === "crack") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 4000 && Number.isFinite(f.seed) && f.alpha > 0;
+  if (f.kind === "net")
+    return Number.isFinite(f.x) && Number.isFinite(f.y) && f.w > 0 && f.w < 8000 && f.h > 0 && f.h < 4000 && Number.isFinite(f.k) && Number.isFinite(f.tear);
+  if (f.kind === "letters")
+    return Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.floor) && Number.isFinite(f.dir) && f.size > 0 && f.size < 1000 && Number.isFinite(f.t) && Number.isFinite(f.seed);
   if (f.kind === "hatchling") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.t) && f.len > 0;
   return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.alpha);
 }
@@ -86,9 +101,14 @@ function setMagic(list) {
   wakeMagic();
 }
 
-// 움직이는 것이 있음 (서리·닦은 자리는 그대로 서 있음)
+// 가만히 서 있는 효과 (서리·닦은 자리·금·내려앉아 찢어지지 않은 그물 — 받을 때 한 번만 그림)
+function mgStill(f) {
+  return f.kind === "frost" || f.kind === "frost_wipe" || f.kind === "crack" || (f.kind === "net" && f.k >= 1 && f.tear <= 0);
+}
+
+// 움직이는 것이 있음
 function mgMoving() {
-  return mgFx.some((f) => f.kind !== "frost" && f.kind !== "frost_wipe") || mgGhosts.length > 0 || mgPops.length > 0;
+  return mgFx.some((f) => !mgStill(f)) || mgGhosts.length > 0 || mgPops.length > 0;
 }
 
 // 빛줄기 한 줄 (a → b, 바깥 번짐 + 밝은 속, 살짝 지그재그)
@@ -940,6 +960,253 @@ function mgAnger(f, t) {
   mgCtx.restore();
 }
 
+// 씨앗으로 정해지는 난수 (0…1) 함수 — 같은 seed면 늘 같은 모양
+function mgRand(seed) {
+  let a = (seed >>> 0) || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// 😜 💥 새총 돌멩이: 회색 돌 + 밝은 윤기 (가까워질수록 커짐 — 크기는 코어가 줌)
+function mgPebble(f) {
+  const r = f.size / 2;
+  mgCtx.save();
+  mgCtx.fillStyle = "#8a8580";
+  mgCtx.strokeStyle = "#4a4642";
+  mgCtx.lineWidth = Math.max(1, r * 0.15);
+  mgCtx.beginPath();
+  mgCtx.ellipse(f.x, f.y, r, r * 0.85, 0.4, 0, Math.PI * 2);
+  mgCtx.fill();
+  mgCtx.stroke();
+  mgCtx.fillStyle = "rgba(255,255,255,0.6)";
+  mgCtx.beginPath();
+  mgCtx.arc(f.x - r * 0.35, f.y - r * 0.3, r * 0.25, 0, Math.PI * 2);
+  mgCtx.fill();
+  mgCtx.restore();
+}
+
+// 😜 💥 금 간 유리: 가운데 작은 구멍에서 뻗은 들쭉날쭉한 금 (seed) + 거미줄처럼 잇는 금 두 겹 + 구멍 곁 반짝 (alpha만큼)
+function mgCrack(f) {
+  const rnd = mgRand(f.seed);
+  const R = f.size / 2;
+  const n = 7 + Math.floor(rnd() * 4);
+  const rays = [];
+  for (let i = 0; i < n; i++) {
+    const a = ((i + rnd() * 0.6) / n) * Math.PI * 2;
+    const len = R * (0.6 + 0.4 * rnd());
+    const pts = [[f.x, f.y]];
+    for (let j = 1; j <= 4; j++) {
+      const d = (len * j) / 4;
+      const aa = a + (rnd() - 0.5) * 0.25;
+      pts.push([f.x + Math.cos(aa) * d, f.y + Math.sin(aa) * d]);
+    }
+    rays.push(pts);
+  }
+  mgCtx.save();
+  mgCtx.globalAlpha = Math.max(0, Math.min(1, f.alpha));
+  mgCtx.lineJoin = "round";
+  mgCtx.lineCap = "round";
+  const stroke = (dx, col, w) => {
+    mgCtx.strokeStyle = col;
+    mgCtx.lineWidth = w;
+    mgCtx.beginPath();
+    for (const pts of rays) {
+      mgCtx.moveTo(pts[0][0] + dx, pts[0][1] + dx);
+      for (const p of pts.slice(1)) mgCtx.lineTo(p[0] + dx, p[1] + dx);
+    }
+    // 거미줄 두 겹 (이웃 금의 둘째·셋째 마디를 이음)
+    for (const ring of [1, 2]) {
+      for (let i = 0; i < n; i++) {
+        if ((i + ring) % 3 === 0) continue;
+        const a = rays[i][ring];
+        const b = rays[(i + 1) % n][ring];
+        mgCtx.moveTo(a[0] + dx, a[1] + dx);
+        mgCtx.lineTo((a[0] + b[0]) / 2 + dx + (rnd() - 0.5) * R * 0.08, (a[1] + b[1]) / 2 + dx + (rnd() - 0.5) * R * 0.08);
+        mgCtx.lineTo(b[0] + dx, b[1] + dx);
+      }
+    }
+    mgCtx.stroke();
+  };
+  const w = Math.max(1, R * 0.025);
+  stroke(1, "rgba(255,255,255,0.85)", w * 1.4);
+  stroke(0, "rgba(60,66,80,0.85)", w);
+  // 구멍: 들쭉날쭉한 짙은 조각 + 흰 테
+  const hr = R * 0.09;
+  mgCtx.fillStyle = "rgba(40,44,56,0.85)";
+  mgCtx.strokeStyle = "rgba(255,255,255,0.9)";
+  mgCtx.lineWidth = Math.max(1, w);
+  mgCtx.beginPath();
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const r = hr * (i % 2 ? 0.55 : 1);
+    if (i === 0) mgCtx.moveTo(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r);
+    else mgCtx.lineTo(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r);
+  }
+  mgCtx.closePath();
+  mgCtx.fill();
+  mgCtx.stroke();
+  // 반짝: 구멍 왼쪽 위 작은 네 갈래 빛
+  const gx = f.x - R * 0.22;
+  const gy = f.y - R * 0.22;
+  const g = R * 0.08;
+  mgCtx.fillStyle = "rgba(255,255,255,0.95)";
+  mgCtx.beginPath();
+  mgCtx.moveTo(gx, gy - g);
+  mgCtx.lineTo(gx + g * 0.25, gy - g * 0.25);
+  mgCtx.lineTo(gx + g, gy);
+  mgCtx.lineTo(gx + g * 0.25, gy + g * 0.25);
+  mgCtx.lineTo(gx, gy + g);
+  mgCtx.lineTo(gx - g * 0.25, gy + g * 0.25);
+  mgCtx.lineTo(gx - g, gy);
+  mgCtx.lineTo(gx - g * 0.25, gy - g * 0.25);
+  mgCtx.closePath();
+  mgCtx.fill();
+  mgCtx.restore();
+}
+
+// 그물 눈 (clip 안을 엇갈린 빗금으로 — 가운데 cx, 폭 w·높이 h 네모를 덮음)
+function mgMesh(cx, cy, w, h, gap) {
+  mgCtx.beginPath();
+  for (let d = -h; d <= w + h; d += gap) {
+    mgCtx.moveTo(cx - w / 2 + d, cy - h / 2);
+    mgCtx.lineTo(cx - w / 2 + d - h, cy + h / 2);
+    mgCtx.moveTo(cx - w / 2 + d - h, cy - h / 2);
+    mgCtx.lineTo(cx - w / 2 + d, cy + h / 2);
+  }
+  mgCtx.stroke();
+}
+
+// 😜 🥅 그물: 날아가는 중엔 빙글 펼쳐지는 둥근 그물 조각, 내려앉으면 바닥에 둥근 지붕처럼 덮인 그물 + 테두리 밧줄 + 추 (tear만큼 갈라지며 흐려짐)
+function mgNet(f, t) {
+  const tear = Math.max(0, Math.min(1, f.tear));
+  if (tear >= 1) return;
+  mgCtx.save();
+  mgCtx.globalAlpha = 1 - tear;
+  mgCtx.lineCap = "round";
+  const rope = "#8a6a3c";
+  if (f.k < 1) {
+    const sp = 0.3 + 0.7 * Math.max(0, f.k);
+    const w = f.w * sp;
+    const h = f.h * 0.45 * sp;
+    mgCtx.translate(f.x, f.y);
+    mgCtx.rotate(Math.sin(t * 9) * 0.25);
+    mgCtx.beginPath();
+    mgCtx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+    mgCtx.save();
+    mgCtx.clip();
+    mgCtx.strokeStyle = rope;
+    mgCtx.lineWidth = Math.max(1, f.h * 0.025);
+    mgMesh(0, 0, w, h, Math.max(4, f.h * 0.16));
+    mgCtx.restore();
+    mgCtx.strokeStyle = "#6a4c24";
+    mgCtx.lineWidth = Math.max(1.5, f.h * 0.04);
+    mgCtx.beginPath();
+    mgCtx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+    mgCtx.stroke();
+    mgCtx.restore();
+    return;
+  }
+  const top = (side) => {
+    mgCtx.beginPath();
+    mgCtx.moveTo(f.x - f.w / 2, f.y);
+    mgCtx.bezierCurveTo(f.x - f.w / 2, f.y - f.h * 1.2, f.x + f.w / 2, f.y - f.h * 1.2, f.x + f.w / 2, f.y);
+    if (side) mgCtx.closePath();
+  };
+  // 찢어질 때는 가운데가 갈라져 양쪽으로 벌어짐
+  for (const half of tear > 0 ? [-1, 1] : [0]) {
+    mgCtx.save();
+    if (half) {
+      mgCtx.beginPath();
+      mgCtx.rect(half < 0 ? f.x - f.w : f.x, f.y - f.h * 2, f.w, f.h * 3);
+      mgCtx.clip();
+      mgCtx.translate(half * tear * f.w * 0.15, tear * f.h * 0.2);
+    }
+    top(true);
+    mgCtx.save();
+    mgCtx.clip();
+    mgCtx.strokeStyle = rope;
+    mgCtx.lineWidth = Math.max(1, f.h * 0.022);
+    mgMesh(f.x, f.y - f.h / 2, f.w, f.h * 1.2, Math.max(5, f.h * 0.14));
+    mgCtx.restore();
+    mgCtx.strokeStyle = "#6a4c24";
+    mgCtx.lineWidth = Math.max(1.5, f.h * 0.04);
+    top(false);
+    mgCtx.stroke();
+    // 아래 추
+    mgCtx.fillStyle = "#4a4a52";
+    for (let i = 0; i <= 4; i++) {
+      mgCtx.beginPath();
+      mgCtx.arc(f.x - f.w / 2 + (f.w * i) / 4, f.y - f.h * 0.04, Math.max(2, f.h * 0.05), 0, Math.PI * 2);
+      mgCtx.fill();
+    }
+    mgCtx.restore();
+  }
+  mgCtx.restore();
+}
+
+// 😜 🔤 쏟아진 글자: 글자마다 씨앗으로 정한 처음 속도로 날아 바닥에 통통 튀고 (튈 때마다 덜 튐) 구르다 멈춤 — 끝 1초에 흐려짐
+function mgLetters(f) {
+  const rnd = mgRand(f.seed);
+  const u = f.size;
+  const g = u * 45;
+  const glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ?!&#@%*";
+  const cols = ["#e0302e", "#2f7fe0", "#2fb85a", "#f0a020", "#a04ad8", "#e04aa0", "#18a8b8"];
+  const fade = Math.max(0, Math.min(1, MG_LETTER_SECS - f.t));
+  if (fade <= 0) return;
+  mgCtx.save();
+  mgCtx.globalAlpha = fade;
+  mgCtx.textAlign = "center";
+  mgCtx.textBaseline = "middle";
+  mgCtx.lineJoin = "round";
+  for (let i = 0; i < MG_LETTER_N; i++) {
+    const ch = glyphs[Math.floor(rnd() * glyphs.length)];
+    const col = cols[Math.floor(rnd() * cols.length)];
+    const fs = u * (0.8 + 0.6 * rnd());
+    let vx = f.dir * u * (2 + 9 * rnd());
+    let vy = -u * (2 + 10 * rnd());
+    const spin = (rnd() - 0.5) * 12;
+    let x = f.x + f.dir * fs * 0.4;
+    let y = f.y + (rnd() - 0.5) * u * 2.5;
+    const floor = f.floor - fs * 0.45;
+    let left = Math.max(0, f.t - i * 0.03);
+    let rot = 0;
+    // 튀기를 몇 번까지 그대로 풀어 계산 (프레임마다 처음부터 — 글자 열여섯 × 튐 몇 번)
+    for (let b = 0; b < 6 && left > 0; b++) {
+      const a = 0.5 * g;
+      const c = y - floor;
+      const hit = (-vy + Math.sqrt(Math.max(0, vy * vy - 4 * a * c))) / (2 * a);
+      const dt = Math.min(left, Math.max(0, hit));
+      x += vx * dt;
+      y += vy * dt + a * dt * dt;
+      rot += spin * dt;
+      left -= dt;
+      if (left <= 0) break;
+      vy = -(vy + g * dt) * 0.45;
+      vx *= 0.7;
+      y = floor;
+      if (Math.abs(vy) < u * 1.5) {
+        x += vx * Math.min(left, 0.3) * 0.5;
+        left = 0;
+      }
+    }
+    mgCtx.save();
+    mgCtx.translate(x, Math.min(y, floor));
+    mgCtx.rotate(rot);
+    mgCtx.font = `900 ${Math.round(fs)}px "Arial Black", Arial, sans-serif`;
+    mgCtx.lineWidth = Math.max(1.5, fs * 0.14);
+    mgCtx.strokeStyle = "rgba(255,255,255,0.95)";
+    mgCtx.strokeText(ch, 0, 0);
+    mgCtx.fillStyle = col;
+    mgCtx.fillText(ch, 0, 0);
+    mgCtx.restore();
+  }
+  mgCtx.restore();
+}
+
 function mgDraw(f, t) {
   if (f.kind === "bolt") mgBeam(f.from, f.to, f.width, mgColor(f.color), t, 1);
   else if (f.kind === "duel") mgDuel(f, t);
@@ -958,6 +1225,10 @@ function mgDraw(f, t) {
   else if (f.kind === "bomb") mgBomb(f, t);
   else if (f.kind === "boom") mgBoom(f, t);
   else if (f.kind === "anger") mgAnger(f, t);
+  else if (f.kind === "pebble") mgPebble(f);
+  else if (f.kind === "crack") mgCrack(f);
+  else if (f.kind === "net") mgNet(f, t);
+  else if (f.kind === "letters") mgLetters(f);
 }
 
 // 한 프레임: 서리 → 서리 닦은 자리 → 뱀 → 영혼 줄기 → 빛줄기·사슴·수달 순으로, 흐려지는 빛줄기·펑까지. 움직이는 것이 남았으면 다음 프레임
@@ -968,7 +1239,7 @@ function drawMagic() {
   mgGhosts = mgGhosts.filter((g) => (now - g.born) / 1000 < MG_FADE);
   mgPops = mgPops.filter((p) => (now - p.born) / 1000 < MG_POP_SECS);
   mgCtx.clearRect(0, 0, mgCanvas.width, mgCanvas.height);
-  for (const kind of ["frost", "frost_wipe", "campfire", "snake", "egg", "hatchling", "wand", "soul", "bolt", "duel", "stag", "otter", "glow", "puff", "bomb", "boom", "anger"]) for (const f of mgFx) if (f.kind === kind) mgDraw(f, t);
+  for (const kind of ["frost", "frost_wipe", "campfire", "snake", "egg", "hatchling", "wand", "soul", "bolt", "duel", "stag", "otter", "glow", "puff", "crack", "net", "letters", "bomb", "boom", "anger", "pebble"]) for (const f of mgFx) if (f.kind === kind) mgDraw(f, t);
   for (const g of mgGhosts) mgBeam(g.fx.from, g.fx.to, g.fx.width, mgColor(g.fx.color), t, 1 - (now - g.born) / 1000 / MG_FADE);
   for (const p of mgPops) mgPop(p, (now - p.born) / 1000 / MG_POP_SECS);
   if (mgMoving()) mgFrame = requestAnimationFrame(drawMagic);
@@ -1022,6 +1293,10 @@ if (window.__TAURI__) {
       { kind: "bomb", x: W * 0.3, y: H * 0.45, size: 34, fuse: 1 - ((t % 3) / 3), t },
       { kind: "boom", x: W * 0.7, y: H * 0.95, size: 170, k: (t % 1.2) / 1.2 },
       { kind: "anger", x: W * 0.5, y: H * 0.3, size: 30, t },
+      { kind: "crack", x: W * 0.62, y: H * 0.25, size: 150, seed: 7, alpha: 1 },
+      { kind: "pebble", x: W * 0.4, y: H * 0.2, size: 8 + 30 * ((t % 1) / 1), k: (t % 1) / 1 },
+      { kind: "net", x: W * 0.45, y: H * 0.95, w: 260, h: 120, k: 1, tear: Math.max(0, ((t % 6) - 5)) },
+      { kind: "letters", x: W * 0.9, y: H * 0.85, floor: H * 0.95, dir: -1, size: 22, t: t % 4.5, seed: 11 },
     ]);
     requestAnimationFrame(demo);
   };

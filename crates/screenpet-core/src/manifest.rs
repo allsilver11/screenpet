@@ -27,8 +27,8 @@ pub const REQUIRED_ANIMS: [&str; 21] = [
 /// · bag_walk·bag_drag·bag_stuff (👜 헤르미온느 가방 청소 — BAG_ANIMS)
 /// · dragon·sidecar·sidecar_fly·hug·hug_walk·pat·egg·offer (🧔 해그리드 — HAGRID_ANIMS, dragon은 빗자루 대신 용)
 /// · suit_up (🛡️ 무쇠인간 투구 장착 — SUIT_ANIMS, behavior::Special::SuitUp)
-/// · sneak·poke·toss·laugh (😜 말썽이 — RASCAL_ANIMS).
-pub const OPTIONAL_ANIMS: [&str; 69] = [
+/// · sneak·poke·toss·laugh·trip·sling (😜 말썽이 — RASCAL_ANIMS).
+pub const OPTIONAL_ANIMS: [&str; 71] = [
     "arch", "huff", "climb", "slide", "bigjump", "lookup", "fire", "roar", "stomp", "panic", "hang", "rope", "lift", "hold",
     "carry", "throw", "strain", "present", "slump", "yank", "stuff", "hang_cursor", "peek", "dance", "dance2", "catch", "draw", "cheer_type", "type",
     "carry_run", "paw", "cheeks_walk", "cheeks_idle", "dig", "shoot", "web_swing", "hero_land", "web_pull",
@@ -36,10 +36,10 @@ pub const OPTIONAL_ANIMS: [&str; 69] = [
     "broom", "cast", "read", "raise_hand", "bag_walk", "bag_drag", "bag_stuff",
     "dragon", "sidecar", "sidecar_fly", "hug", "hug_walk", "pat", "egg", "offer",
     "suit_up",
-    "sneak", "poke", "toss", "laugh",
+    "sneak", "poke", "toss", "laugh", "trip", "sling",
 ];
-/// 😜 말썽이 그림: 👊 살금살금 · 콕 · 💣 폭탄 던지기 · 😆 깔깔 (pet.json `prankster`가 있어도 이게 다 있어야 함 — is_prankster())
-pub const RASCAL_ANIMS: [&str; 4] = ["sneak", "poke", "toss", "laugh"];
+/// 😜 말썽이 그림: 👊 살금살금 · 콕 · 💣 폭탄 던지기 · 😆 깔깔 · 🦶 발 걸기 (창 차기도) · 💥 새총 (앞모습) (pet.json `prankster`가 있어도 이게 다 있어야 함 — is_prankster())
+pub const RASCAL_ANIMS: [&str; 6] = ["sneak", "poke", "toss", "laugh", "trip", "sling"];
 /// 🛡️ 무쇠인간 그림: 🪖 투구 장착 (있으면 behavior::Special::SuitUp — 🚀 제트팩 날기는 SOAR_ANIMS를 같이 씀)
 pub const SUIT_ANIMS: [&str; 1] = ["suit_up"];
 /// 🧔 해그리드 그림: 🐉 용 타기 · 🏍️ 사이드카 오토바이 · 붕 날기 · 🤗 안기 · 안고 걷기 · 🖐️ 쓰담 · 🥚 알 품기 · 🪨 락 케이크

@@ -43,7 +43,7 @@ def near(im, col, tol=40):
 
 def test_registered_with_climb_juggle_and_the_five_bike_rows_at_the_end():
     assert draw_pets.SPECIES["bat"] is db.BAT_HERO
-    assert [o[0] for o in OPTIONAL_ANIMS[-29:-24]] == BIKE == db.BIKE_ANIMS  # 그 뒤는 🦸 슈퍼인간 날기 넷 · 🧙 마법사 일곱 · 🧔 해그리드 여덟 · 🛡️ 무쇠인간 하나 · 😜 말썽이 넷
+    assert [o[0] for o in OPTIONAL_ANIMS[-31:-26]] == BIKE == db.BIKE_ANIMS  # 그 뒤는 🦸 슈퍼인간 날기 넷 · 🧙 마법사 일곱 · 🧔 해그리드 여덟 · 🛡️ 무쇠인간 하나 · 😜 말썽이 여섯
     assert db.JUGGLE_ANIMS == JUGGLE
     assert names(db.BAT_HERO) == [a for a, *_ in ANIMS] + ["climb", "slide", "lookup"] + JUGGLE + ["peek"] + BIKE  # 🫣 숨바꼭질 (흐물이 장난)
 

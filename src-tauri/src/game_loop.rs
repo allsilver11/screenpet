@@ -1838,6 +1838,8 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                 // 🥶 디멘터가 낀 구석 서리도 녹음 (코어 brain_dementor.rs)
                 for s in slots.iter_mut() {
                     s.pet.sweep_frost(b, dpi);
+                    // 😜 💥 말썽이 새총 금도 빗자루로 닦임 (코어 brain_rascal_pranks.rs)
+                    s.pet.sweep_cracks(b, dpi);
                 }
                 let (x0, x1) = b.span(dpi);
                 if let Some((amount, kind)) = weather.sweep(x0, x1, cy, Broom::reach_y(dpi)) {
@@ -1860,6 +1862,8 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
             let from = wipe_from.iter().find(|(l, _)| l == label).map_or(*at, |(_, p)| *p);
             for s in slots.iter_mut() {
                 s.pet.wipe_frost_line(from, *at, *r);
+                // 😜 💥 문지르면 말썽이 새총 금도 닦임
+                s.pet.wipe_cracks_line(from, *at, *r);
             }
         }
         wipe_from = wipe_spots.into_iter().map(|(label, at, _)| (label, at)).collect();

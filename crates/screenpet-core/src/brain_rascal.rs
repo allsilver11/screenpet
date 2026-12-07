@@ -8,6 +8,7 @@
 //! - 👊 콕 찌르고 도망 (Sneak → Poke → Flee → Laugh): 가끔 (POKE_CALM_SECS마다까지) 같은 바닥 POKE_REACH 안의 펫 등 뒤로 살금살금 다가가 "bonk!" →
 //!   곧장 빠르게 달아남 ("catch me!"). 맞은 펫은 💢 "hey!" 하고 CHASE_SECS 동안 쫓아오다 (State::Peeved chase) 포기하고 씩씩 "grr!"
 //! - 💢 화난 표시: 째려보거나 쫓는 동안 (State::Peeved) 머리 위에 그림 (덮개 창 MagicFx::Anger — 마우스는 통과)
+//! - 💥 새총 화면 금 · 🦶 발 걸기 · 🥅 그물 · 🔤 창 옆면 차서 글자 와르르는 brain_rascal_pranks.rs (혼자여도 새총·글자 차기는 함)
 //! - 훅: sync_rascal (앱이 매 틱 동물 update 뒤에 — sync_lifts가 부름): 펑에 날리기·찔린 펫이 쫓기·쫓는 펫에게 말썽이 자리 알려 주기
 //!
 //! 주사위는 자기 주사위(RascalMood.rng)로 굴림 — 평소 동작과 다른 동물의 주사위 순서는 그대로.
@@ -18,20 +19,20 @@ use crate::magic::MagicFx;
 use crate::play::ObjectPlay;
 
 /// 처음 장난을 칠 수 있게 되는 때 (clock 초)
-pub const FIRST_SECS: f64 = 30.0;
+pub const FIRST_SECS: f64 = 12.0;
 /// 한가할 때 장난을 떠올리는 빈도 (초당 — 🌱 power를 곱함)
-pub const ACT_RATE: f64 = 0.04;
+pub const ACT_RATE: f64 = 0.15;
 /// 장난 하나 뒤 다음 장난까지 (초)
-pub const CALM_SECS: (f64, f64) = (20.0, 45.0);
+pub const CALM_SECS: (f64, f64) = (8.0, 20.0);
 /// 할 수 없던 때 (곁에 펫이 없음) 다시 굴리기까지 (초)
 pub const RETRY_SECS: f64 = 5.0;
 
-/// 💣 폭탄 사이 (초 — 몇 분에 한 번) · 첫 폭탄은 이 시각(clock)부터
-pub const BOMB_CALM_SECS: (f64, f64) = (150.0, 300.0);
-pub const FIRST_BOMB_SECS: f64 = 60.0;
+/// 💣 폭탄 사이 (초 — 1분 남짓에 한 번) · 첫 폭탄은 이 시각(clock)부터
+pub const BOMB_CALM_SECS: (f64, f64) = (40.0, 90.0);
+pub const FIRST_BOMB_SECS: f64 = 20.0;
 /// 💣 던질 펫: 가로 BOMB_MIN…BOMB_REACH (내 몸 크기 배), 세로 BOMB_RISE 안 (나까지 날아가지 않게 너무 가까우면 안 던짐)
 pub const BOMB_MIN: f64 = 1.8;
-pub const BOMB_REACH: f64 = 6.0;
+pub const BOMB_REACH: f64 = 8.0;
 pub const BOMB_RISE: f64 = 3.0;
 /// 💣 그 펫 몸 크기의 이만큼 말썽이 쪽 앞에 떨어짐 (그 펫은 바깥으로 날아감)
 pub const BOMB_SHORT: f64 = 0.35;
@@ -63,8 +64,8 @@ pub const GLARE_WAIT_SECS: f64 = 15.0;
 pub const LAUGH_SECS: f64 = 1.6;
 
 /// 👊 찌르기 사이 (초) · 첫 찌르기는 이 시각(clock)부터
-pub const POKE_CALM_SECS: (f64, f64) = (60.0, 140.0);
-pub const FIRST_POKE_SECS: f64 = 30.0;
+pub const POKE_CALM_SECS: (f64, f64) = (35.0, 80.0);
+pub const FIRST_POKE_SECS: f64 = 15.0;
 /// 👊 찌를 펫: 같은 바닥 가로 이만큼 (내 몸 크기 배) 안
 pub const POKE_REACH: f64 = 6.0;
 /// 👊 살금살금 빠르기 (걷기 배) · 이만큼 못 닿으면 그만둠 (초)
@@ -136,12 +137,22 @@ pub enum RascalAct {
     Flee { len: f64 },
     /// 😆 깔깔 (len초)
     Laugh { len: f64 },
+    /// 💥 새총을 화면 쪽으로 당겼다 퓽 (fired = 이미 쏨 — brain_rascal_pranks.rs)
+    Sling { fired: bool },
+    /// 🦶 지나가는 그 펫 (key)에게 발을 쓱
+    Trip { key: u64 },
+    /// 🥅 그물을 휙 (to = 떨어질 바닥 가운데, half = 반폭, thrown = 이미 손을 떠남)
+    NetToss { to: (f64, f64), half: f64, thrown: bool },
+    /// 🔤 창(window) 옆면(side) 앞 x로 달려감
+    Dash { window: u64, side: Side, x: f64 },
+    /// 🔤 그 창 옆면을 뻥 (hit = 이미 참)
+    Kick { window: u64, side: Side, hit: bool },
 }
 
 /// 말썽이의 기억 (폭탄·찌르기) · 당한 펫의 기억 (어질어질·째려보기·쫓기 — 누구나)
 #[derive(Debug, Clone)]
 pub struct RascalMood {
-    rng: fastrand::Rng,
+    pub(super) rng: fastrand::Rng,
     /// 이 시각(clock)부터 새 장난을 떠올림
     pub(super) ready_at: f64,
     /// 💣 이 시각부터 폭탄을 던질 수 있음
@@ -157,11 +168,28 @@ pub struct RascalMood {
     /// 💢 (당한 쪽) 나에게 장난친 말썽이 (social_key)
     pub(super) grudge: Option<u64>,
     /// 💢 (당한 쪽) 그 말썽이의 지금 x (sync_rascal이 매 틱 — 없으면 화면에 없음)
-    grudge_x: Option<f64>,
+    pub(super) grudge_x: Option<f64>,
     /// 💫 (당한 쪽) 날아간 뒤 이 시각까지 내려서면 어질어질
-    daze_until: f64,
+    pub(super) daze_until: f64,
     /// 💢 (당한 쪽) 어질어질이 끝나면 이 시각까지 째려봄
-    glare_until: f64,
+    pub(super) glare_until: f64,
+    /// 💢 (당한 쪽) 째려보는 대신 쫓아감 (발 걸려 넘어졌을 때)
+    pub(super) chase_next: bool,
+    /// 💥 이 시각부터 새총을 쏠 수 있음 · 🦶 발을 걸 수 있음 · 🥅 그물 · 🔤 창 차기
+    pub(super) sling_ready_at: f64,
+    pub(super) trip_ready_at: f64,
+    pub(super) net_ready_at: f64,
+    pub(super) jumble_ready_at: f64,
+    /// 💥 화면의 금 (날아가는 돌멩이 포함 — brain_rascal_pranks.rs)
+    pub(super) cracks: Vec<super::rascal_pranks::Crack>,
+    /// 💣 펑이 금을 남길 몫 (보통 BOOM_CRACK_CHANCE — 테스트가 바꿈)
+    pub(super) crack_chance: f64,
+    /// 🥅 날아가거나 덮여 있는 그물
+    pub(super) net: Option<super::rascal_pranks::Net>,
+    /// 🥅 방금 그물이 내려앉음 (가운데 x, 바닥 y, 반폭, 갇히는 초 — sync_rascal이 한 번 꺼냄)
+    pub(super) net_now: Option<(f64, f64, f64, f64)>,
+    /// 🔤 쏟아진 글자
+    pub(super) letters: Option<super::rascal_pranks::Letters>,
 }
 
 impl RascalMood {
@@ -179,6 +207,16 @@ impl RascalMood {
             grudge_x: None,
             daze_until: f64::NEG_INFINITY,
             glare_until: f64::NEG_INFINITY,
+            chase_next: false,
+            sling_ready_at: super::rascal_pranks::FIRST_SLING_SECS,
+            trip_ready_at: super::rascal_pranks::FIRST_TRIP_SECS,
+            net_ready_at: super::rascal_pranks::FIRST_NET_SECS,
+            jumble_ready_at: super::rascal_pranks::FIRST_JUMBLE_SECS,
+            cracks: Vec::new(),
+            crack_chance: super::rascal_pranks::BOOM_CRACK_CHANCE,
+            net: None,
+            net_now: None,
+            letters: None,
         }
     }
 }
@@ -211,7 +249,10 @@ impl Pet {
             RascalAct::Watch | RascalAct::Laugh { .. } => Anim::Laugh,
             RascalAct::Sneak { .. } => Anim::Sneak,
             RascalAct::Poke { .. } => Anim::Poke,
-            RascalAct::Flee { .. } => Anim::Run,
+            RascalAct::Flee { .. } | RascalAct::Dash { .. } => Anim::Run,
+            RascalAct::Sling { .. } => Anim::Sling,
+            RascalAct::Trip { .. } | RascalAct::Kick { .. } => Anim::Trip,
+            RascalAct::NetToss { .. } => Anim::Throw,
         }
     }
 
@@ -226,6 +267,8 @@ impl Pet {
 
     /// 매 틱 (상태와 상관없이): 폭탄이 날고 타다가 때가 되면 펑 (말썽이가 화면을 떠나면 사라짐)
     pub(super) fn rascal_tick(&mut self, dt: f64) {
+        // 💥 금 · 🥅 그물 · 🔤 글자 (brain_rascal_pranks.rs)
+        self.rascal_pranks_tick(dt);
         let Some(mut b) = self.rascal.bomb else { return };
         if matches!(self.state, State::Away) {
             self.rascal.bomb = None;
@@ -238,6 +281,10 @@ impl Pet {
             self.rascal.boom_now = Some((b.to.0, b.to.1, r));
             self.play.event = Some(ObjectPlay::Blast { x: b.to.0, y: b.to.1, reach: r });
             self.speech = Some(Speech::Hehe);
+            // 💥 가끔 펑이 화면에 금을 남김
+            if self.rascal.rng.f64() < self.rascal.crack_chance {
+                self.boom_crack(b.to, b.size);
+            }
         }
         self.rascal.bomb = if b.t < Bomb::boom_at() + BOOM_SECS { Some(b) } else { None };
     }
@@ -257,7 +304,7 @@ impl Pet {
         if self.rascal.rng.f64() >= ACT_RATE * self.power() * dt {
             return false;
         }
-        if self.start_bomb() || self.start_poke(world) {
+        if self.start_some_prank(world) {
             return true;
         }
         // 할 수 없던 것 (곁에 펫이 없음·아직 쉬는 때) — 조금 뒤 다시
@@ -266,7 +313,7 @@ impl Pet {
     }
 
     /// 새 장난을 시작함: 쉬는 박자를 지우고 다음 장난 때를 정함
-    fn begin_rascal(&mut self, act: RascalAct) {
+    pub(super) fn begin_rascal(&mut self, act: RascalAct) {
         self.pacing.after_beat = None;
         self.clear_hover();
         self.rascal.ready_at = self.clock + behavior::range(&mut self.rascal.rng, CALM_SECS);
@@ -274,7 +321,7 @@ impl Pet {
     }
 
     /// 장난을 끝내고 쉬는 박자로
-    fn end_rascal(&mut self) {
+    pub(super) fn end_rascal(&mut self) {
         self.state = self.rest_beat();
     }
 
@@ -439,6 +486,9 @@ impl Pet {
                     self.state = State::Rascal { act: RascalAct::Laugh { len: LAUGH_SECS }, t: 0.0 };
                 }
             }
+            RascalAct::Sling { .. } | RascalAct::Trip { .. } | RascalAct::NetToss { .. } | RascalAct::Dash { .. } | RascalAct::Kick { .. } => {
+                self.tick_rascal_more(dt, world, act, t);
+            }
             RascalAct::Laugh { len } => {
                 if !self.follow_anchor(world) {
                     self.start_fall();
@@ -558,8 +608,15 @@ impl Pet {
         if self.clock < self.rascal.glare_until && !waiting && landed && !self.housed {
             self.rascal.glare_until = f64::NEG_INFINITY;
             self.pacing.after_beat = None;
-            self.speech = Some(Speech::Grr);
-            self.state = State::Peeved { t: 0.0, len: GLARE_SECS, chase: false };
+            if std::mem::take(&mut self.rascal.chase_next) {
+                // 🦶 발 걸려 넘어진 펫은 일어나 쫓아감
+                self.speech = Some(Speech::Hey);
+                let len = behavior::range(&mut self.rascal.rng, CHASE_SECS);
+                self.state = State::Peeved { t: 0.0, len, chase: true };
+            } else {
+                self.speech = Some(Speech::Grr);
+                self.state = State::Peeved { t: 0.0, len: GLARE_SECS, chase: false };
+            }
         }
         let State::Peeved { t, len, chase } = self.state else { return false };
         if self.romp_interrupted() {
@@ -602,6 +659,7 @@ impl Pet {
     fn end_peeve(&mut self) {
         self.rascal.grudge = None;
         self.rascal.glare_until = f64::NEG_INFINITY;
+        self.rascal.chase_next = false;
         self.state = self.rest_beat();
     }
 
@@ -623,6 +681,8 @@ impl Pet {
             let size = self.cfg.size;
             out.push(MagicFx::Anger { x: self.body.x + self.facing * 0.22 * size, y: top + 0.12 * size, size: ANGER_SIZE * size, t: self.clock });
         }
+        // 💥 금·돌멩이 · 🥅 그물 · 🔤 글자 (brain_rascal_pranks.rs)
+        self.rascal_pranks_fx(out);
     }
 }
 
@@ -637,6 +697,8 @@ pub(super) fn sync_rascal<T: AsRef<Pet> + AsMut<Pet>>(pets: &mut [T]) {
                 }
             }
         }
+        // 🥅 그물이 내려앉음 · 🦶 지나가는 펫 발 걸기 (brain_rascal_pranks.rs)
+        super::rascal_pranks::sync_pranks(pets, i);
         if let Some(key) = pets[i].as_mut().rascal.poke_now.take() {
             let x = pets[i].as_ref().body.x;
             if let Some(j) = pets.iter().position(|p| p.as_ref().social_key == key) {

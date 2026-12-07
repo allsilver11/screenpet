@@ -88,19 +88,26 @@ def test_rascal_bomb_boom_and_anger_mark_animate_and_are_checked(run):
     assert run["boom_done_text"] == 0
 
 
+def test_rascal_cracks_stay_still_while_letters_nets_and_pebbles_move(run):
+    """😜 💥 금·내려앉은 그물은 받을 때 한 번만 그림 (프레임 안 돌림) · 🔤 글자·돌멩이·날아가는 그물은 도는 동안 그림 (글자 16개씩) · 다 지난 글자는 안 그림."""
+    assert run["crack_alive"] == 2 and run["crack_rafs"] == 0 and len(run["crack_calls"]) > 0
+    assert run["letters_frames"] == 5 and run["letters_text"] >= 5 * 16
+    assert run["letters_done_text"] == 0
+
+
 def test_rascal_speech_defaults_and_help_line():
     """😜 새 말풍선 키마다 기본 짧은 영어 대사 (ui/main.js EXTRA_SPEECH — 코어 Speech와 같은 이름), 도움말에 말썽이 한 줄 (해요체)."""
     enum = BRAIN[BRAIN.index("pub enum Speech {") :]
     enum = enum[: enum.index("\n}")]
     extra = MAIN[MAIN.index("const EXTRA_SPEECH = {") :]
     extra = extra[: extra.index("\n};")]
-    for v, key in (("HeadsUp", "heads_up"), ("Bonk", "bonk"), ("CatchMe", "catch_me"), ("Grr", "grr")):
+    for v, key in (("HeadsUp", "heads_up"), ("Bonk", "bonk"), ("CatchMe", "catch_me"), ("Grr", "grr"), ("Kick", "kick")):
         assert re.search(rf"^\s{{4}}{v},", enum, re.M), v
         assert re.search(rf"\b{key}: \[\"", extra), key
     assert 'rascal: ["' in MAIN
     help_html = (UI / "help.html").read_text(encoding="utf-8")
     r = next(li for li in help_html.split("<li>") if li.startswith("😜 말썽이"))
-    assert all(w in r for w in ("털모자", "폭탄", "BOOM", "어질어질", "bonk!", "catch me!", "hey!", "grr!", "피자")) and r.rstrip().endswith("요.</li>")
+    assert all(w in r for w in ("털모자", "폭탄", "BOOM", "어질어질", "bonk!", "catch me!", "hey!", "grr!", "피자", "새총", "금", "빗자루", "oof!", "그물", "글자", "그림")) and r.rstrip().endswith("요.</li>")
 
 
 def test_dark_speech_defaults_and_help_lines():

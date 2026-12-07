@@ -252,8 +252,10 @@ def face_ops(view_, hx, hy, eyes, brow, mouth, look_, blush_on):
     eyes, mouth = lk.eye_swap.get(eyes, eyes), lk.mouth_swap.get(mouth, mouth)
     (ex0, ey0), (ex1, ey1) = eye_spots(view_, hx, hy, look_)
     if view_ == "front":
-        ops += eye_ops(eyes, ex0, ey0, False, brow)
-        ops += eye_ops(eyes, ex1, ey1, True, brow)
+        # "wink": 왼쪽은 뜨고 오른쪽은 찡긋 감음 (😜 말썽이 새총 겨누기)
+        e0, e1 = ("dot", "closed") if eyes == "wink" else (eyes, eyes)
+        ops += eye_ops(e0, ex0, ey0, False, brow)
+        ops += eye_ops(e1, ex1, ey1, True, brow)
         if blush_on and lk.blush:
             ops += [([E(hx + side * 0.56 * hrx - 3.2, hy + 0.44 * hry - 1.6, hx + side * 0.56 * hrx + 3.2, hy + 0.44 * hry + 1.4)], lk.blush)
                     for side in (-1, 1)]

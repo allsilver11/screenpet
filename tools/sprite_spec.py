@@ -159,6 +159,9 @@ OPTIONAL_ANIMS = [
     ("poke", 2, 4, False, False),
     ("toss", 3, 4, False, False),
     ("laugh", 2, 5, True, False),
+    # 🦶 뒷짐 지고 가까운 발을 쓱 내밂 (한 번 — 발 걸기·창 옆면 차기) · 💥 뒷주머니 새총으로 화면 쪽을 겨눠 퓽 (앞모습, 한 번 — 돌멩이·금은 앱 덮개 창)
+    ("trip", 2, 4, False, False),
+    ("sling", 3, 4, False, True),
 ]
 
 # 말풍선 대사 (spec §2.6) — 먹이·성장 대사(hungry/full/level_up)는 모두 같다
@@ -255,7 +258,8 @@ SPEECH = {
     # 😜 말썽이: 💣 폭탄 heads_up (펑 하면 hehe) · 👊 콕 bonk · 달아남 catch_me (코어 Speech) — 짧은 영어만
     "rascal": {"chatter": ["hehe!", "boom!", "catch me!", "oopsie!"], "tickle": ["hehehe!", "stop it!"], "grumpy": ["nuh-uh!"],
                "heads_up": ["heads up!", "hehe!", "special delivery!"], "hehe": ["hehe!", "hehehe!", "gotcha!"], "bonk": ["bonk!", "boop!"],
-               "catch_me": ["catch me!", "can't catch me!", "nyah nyah!"], **_CARE_SPEECH},
+               "catch_me": ["catch me!", "can't catch me!", "nyah nyah!"],
+               "oops": ["oops!", "hehe!", "whoopsie!"], "gotcha": ["gotcha!", "net time!"], "kick": ["hiya!", "kick!", "oopsie!"], **_CARE_SPEECH},
     "dementor": {"chatter": ["hhhhh...", "...", "hhhh"], "tickle": ["hhh?"], "grumpy": ["HHHH!"], "repelled": ["hsss!", "HHH!"],
                  **_CARE_SPEECH},
     **{pid: dict(_DINO_SPEECH) for pid in ("dino_yellow", "dino_green")},

@@ -247,6 +247,10 @@ pub enum Anim {
     Toss,
     /// 😜 말썽이 — 😆 배를 잡고 깔깔
     Laugh,
+    /// 😜 말썽이 — 🦶 한 발을 쓱 내밀어 발 걸기 · 🔤 창 옆면 뻥 차기 (한 번 — brain_rascal_pranks.rs)
+    Trip,
+    /// 😜 말썽이 — 💥 뒷주머니 새총을 꺼내 화면 쪽으로 당겼다 퓽 (앞모습, 한 번)
+    Sling,
 }
 
 /// 머리 위 말풍선 종류 (웹뷰가 글귀를 고름)
@@ -568,6 +572,8 @@ pub enum Speech {
     CatchMe,
     /// 💢 말썽이에게 당해 씩씩 ("grr!")
     Grr,
+    /// 😜 말썽이가 창 옆면을 뻥 참 ("hiya!", brain_rascal_pranks.rs)
+    Kick,
 }
 
 impl Anim {
@@ -598,6 +604,7 @@ impl Anim {
                 | Anim::Type
                 | Anim::RaiseHand
                 | Anim::SuitUp
+                | Anim::Sling
         )
     }
 }
@@ -2544,8 +2551,10 @@ impl Pet {
 
     /// 마우스 누름: 눌림 상태로 들어감 (하우스 안·드나드는 중엔 잡지 않음)
     pub fn pointer_down(&mut self, cx: f64, cy: f64) {
-        // 🐛🕸️ 고치·거미집에 걸린 동물은 누르면 바로 풀어 줌 ("thanks!" — brain_snare.rs)
-        if self.free_stuck() {
+        // 🐛🕸️ 고치·거미집에 걸린 동물은 누르면 바로 풀어 줌 ("thanks!" — brain_snare.rs).
+        // 🥅 그물에 갇힌 동물은 빠져나오며 그대로 집혀 올라옴 (brain_rascal_pranks.rs)
+        let netted = self.is_netted();
+        if self.free_stuck() && !netted {
             return;
         }
         // 걸어 들어오는 중엔 (몸이 아직 화면 밖일 수 있다) 잡지 않는다
@@ -4436,6 +4445,11 @@ pub mod rascal_moves;
 #[cfg(test)]
 #[path = "brain_rascal_tests.rs"]
 mod rascal_tests;
+#[path = "brain_rascal_pranks.rs"]
+pub mod rascal_pranks;
+#[cfg(test)]
+#[path = "brain_rascal_pranks_tests.rs"]
+mod rascal_pranks_tests;
 #[path = "brain_dark.rs"]
 pub mod dark_moves;
 #[cfg(test)]
@@ -5024,7 +5038,7 @@ mod tests {
             Anim::Ride, Anim::Wheelie, Anim::BikeJump, Anim::Drift, Anim::Signal, Anim::Fly, Anim::FlyFast, Anim::FlyFlip, Anim::Hover,
             Anim::Broom, Anim::Cast, Anim::Read, Anim::RaiseHand, Anim::BagWalk, Anim::BagDrag, Anim::BagStuff,
             Anim::Dragon, Anim::Sidecar, Anim::SidecarFly, Anim::Hug, Anim::HugWalk, Anim::Pat, Anim::Egg, Anim::Offer, Anim::SuitUp,
-            Anim::Sneak, Anim::Poke, Anim::Toss, Anim::Laugh];
+            Anim::Sneak, Anim::Poke, Anim::Toss, Anim::Laugh, Anim::Trip, Anim::Sling];
         let names: Vec<String> = all.iter().map(|a| serde_json::to_string(a).unwrap().trim_matches('"').to_string()).collect();
         let mut expected: Vec<&str> = crate::manifest::REQUIRED_ANIMS.to_vec();
         expected.extend(crate::manifest::OPTIONAL_ANIMS);

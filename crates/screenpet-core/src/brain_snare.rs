@@ -9,6 +9,8 @@
 //! - 🕸️🖱️ 손으로: 사용자가 끌어다 거미집 위에 놓으면 (snare_on_drop — 나는 동물도) 또는 던져서 날아가다 거미집에 들어가면 물건처럼 무조건 걸림.
 //! - 🕸️ "팅~": 걸리는 순간 그림이 들어온 쪽으로 늘어났다 출렁 (web::snag_spring — 몸 자리는 그대로, snare_offset을 window_pos에 더함) 뒤 살랑살랑.
 //! - 거미인간은 어느 거미인간의 거미집에도 안 걸림 (snare_ok·maybe_snare — cfg.slings_webs면 모두). 놀러 올라가는 건 brain_web.rs 거미집 놀이.
+//! - 🥅 그물: 😜 말썽이가 던진 그물 밑에 갇힘 (be_netted — brain_rascal_pranks.rs) → 버둥버둥 "hey!" → 시간이 다 되면 그물이 찢어져 풀려나 💢 째려봄.
+//!   집어 올리면 (pointer_down) 바로 빠져나와 그대로 들림.
 //! - 클릭: 걸린 동물을 누르면 바로 풀어 줌 ("thanks!" — pointer_down이 free_stuck을 부름. 거미집은 찢어짐).
 //!
 //! 주사위는 자기 주사위(SnareMood.rng)로 굴림 — 평소 동작의 주사위 순서는 그대로.
@@ -23,6 +25,8 @@ pub enum StuckKind {
     Cocoon { by: u64 },
     /// 🕸️ 거미집 (web = 앱의 거미집 번호)
     Snare { web: u64 },
+    /// 🥅 말썽이(by = social_key)의 그물
+    Net { by: u64 },
 }
 
 /// 고치·거미집에 걸리기의 기억
@@ -193,6 +197,22 @@ impl Pet {
         true
     }
 
+    /// 🥅 말썽이(by)의 그물 밑에 갇힘 ("hey!") — 들 수 있는 동물만 (lift_ok, 조작 중 빼고), secs초 뒤 그물이 찢어짐. 갇혔으면 true
+    pub(super) fn be_netted(&mut self, by: u64, secs: f64) -> bool {
+        if !self.lift_ok() || self.is_controlled() || self.social_key == by || self.cfg.flies {
+            return false;
+        }
+        self.snare_hold_still();
+        self.speech = Some(Speech::Hey);
+        self.state = State::Stuck { kind: StuckKind::Net { by }, t: 0.0, remaining: secs };
+        true
+    }
+
+    /// 🥅 그물에 갇혀 있음
+    pub fn is_netted(&self) -> bool {
+        matches!(self.state, State::Stuck { kind: StuckKind::Net { .. }, .. })
+    }
+
     /// 걸리는 순간: 하던 일·속도를 잊고 멈춤
     fn snare_hold_still(&mut self) {
         self.pacing.after_beat = None;
@@ -224,7 +244,11 @@ impl Pet {
         self.snare.talk_in -= dt;
         if self.snare.talk_in <= 0.0 {
             self.snare.talk_in = web::STUCK_TALK_SECS;
-            self.speech = Some(if matches!(kind, StuckKind::Cocoon { .. }) { Speech::Mmph } else { Speech::Help });
+            self.speech = Some(match kind {
+                StuckKind::Cocoon { .. } => Speech::Mmph,
+                StuckKind::Snare { .. } => Speech::Help,
+                StuckKind::Net { .. } => Speech::Hey,
+            });
         }
         self.state = State::Stuck { kind, t, remaining };
     }
@@ -235,6 +259,10 @@ impl Pet {
             State::Stuck { kind: StuckKind::Snare { web }, .. } => Some(web),
             _ => None,
         };
+        // 🥅 그물에서 빠져나오면 그 말썽이를 💢 째려봄 (brain_rascal_pranks.rs)
+        if let State::Stuck { kind: StuckKind::Net { by }, .. } = self.state {
+            self.net_grudge(by);
+        }
         if let Some(id) = torn {
             self.snare.torn = Some(id);
             self.snare.webs.retain(|w| w.id != id);
@@ -269,7 +297,7 @@ impl Pet {
     pub(super) fn stuck_anim(kind: StuckKind) -> Anim {
         match kind {
             StuckKind::Cocoon { .. } => Anim::Idle,
-            StuckKind::Snare { .. } => Anim::Dragged,
+            StuckKind::Snare { .. } | StuckKind::Net { .. } => Anim::Dragged,
         }
     }
 

@@ -152,7 +152,8 @@
   빨간 운동화 (`Look.shoe`·흰 밑창 `Look.sole`), 뒷주머니 새총 (`Look.back_prop` — 옆모습은 몸 뒤, 뒷모습은 엉덩이 위, 머리·팔 아래). 지팡이 없음 (`Look.prop`이 빈 자리).
 - pet.json `prankster` (코어 brain_rascal.rs — `RASCAL_ANIMS`가 다 있어야, `is_prankster()`), 크리스마스 벽돌집, 🍕 피자 (`hand_pizza`), stage_size 0.85.
 - 특기 동작 (`RASCAL_ANIMS`): `sneak` 까치발 살금살금 (4칸) · `poke` 주먹 콕 (2칸 한 번) · `toss` 후드에서 폭탄 꺼냄 → 젖힘 → 휙 (3칸 한 번, 셋째 칸에 손을 뗌 —
-  날아가는 폭탄·펑·💢는 덮개 창 `ui/magic.js` bomb·boom·anger) · `laugh` 배 잡고 깔깔 (2칸 반복).
+  날아가는 폭탄·펑·💢는 덮개 창 `ui/magic.js` bomb·boom·anger) · `laugh` 배 잡고 깔깔 (2칸 반복) · `trip` 뒷짐 지고 가까운 발을 쓱 (2칸 한 번 — 발 걸기·창 차기) ·
+  `sling` 앞모습으로 새총을 겨눠 한쪽 눈 찡긋 → 퓽 (3칸 한 번 — 돌멩이·금·그물·글자는 덮개 창 pebble·crack·net·letters).
 
 ## 거미인간 (줄을 쏘는 꼬마 영웅)
 - 그림은 `tools/draw_spider.py` (draw_pets 엔진, 모든 동작이 자기 포즈 — `SPECIES["spider"]`에 등록, `python tools/draw_pets.py`도 함께 만든다. 거미인간만: `python tools/draw_spider.py` → 미리보기 `tools/preview/stages_spider.png`·`climb_spider.png`).

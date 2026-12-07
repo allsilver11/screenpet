@@ -222,7 +222,7 @@ fn fx_allowed(fx: &MagicFx, c: &PetConfig) -> bool {
         MagicFx::Egg { .. } | MagicFx::Hatchling { .. } | MagicFx::Campfire { .. } => c.gamekeeper,
         MagicFx::Bolt { .. } | MagicFx::Duel { .. } | MagicFx::Wand { .. } | MagicFx::Glow { .. } | MagicFx::Puff { .. } => !c.spells.is_empty() || c.dark_lord,
         // 😜 폭탄·펑은 말썽이만, 💢 화난 표시는 당한 펫 누구나
-        MagicFx::Bomb { .. } | MagicFx::Boom { .. } => c.prankster,
+        MagicFx::Bomb { .. } | MagicFx::Boom { .. } | MagicFx::Pebble { .. } | MagicFx::Crack { .. } | MagicFx::Net { .. } | MagicFx::Letters { .. } => c.prankster,
         MagicFx::Anger { .. } => true,
     }
 }

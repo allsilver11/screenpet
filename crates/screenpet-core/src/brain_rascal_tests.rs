@@ -22,6 +22,10 @@ fn rascal(x: f64, w: &World) -> Pet {
     p.rascal.ready_at = f64::INFINITY;
     p.rascal.bomb_ready_at = 0.0;
     p.rascal.poke_ready_at = 0.0;
+    // 💥🦶🥅🔤 새 장난은 brain_rascal_pranks_tests.rs가 봄
+    for r in [&mut p.rascal.sling_ready_at, &mut p.rascal.trip_ready_at, &mut p.rascal.net_ready_at, &mut p.rascal.jumble_ready_at] {
+        *r = f64::INFINITY;
+    }
     p.social_key = 1;
     p
 }
@@ -230,12 +234,12 @@ fn bombs_and_pokes_wait_out_their_cooldowns_and_happen_on_their_own() {
         pranked |= matches!(pets[0].state, State::Rascal { act: RascalAct::Toss { .. } | RascalAct::Sneak { .. }, .. });
     }
     assert!(pranked, "한가하면 장난을 침");
-    // 혼자면 아무것도 안 함
+    // 혼자면 폭탄·찌르기는 안 함 (새총 같은 혼자 장난은 brain_rascal_pranks_tests.rs)
     let mut alone = vec![rascal(600.0, &w)];
     alone[0].rascal.ready_at = 0.0;
     for _ in 0..(120.0 / DT) as usize {
         step(&mut alone, &w);
-        assert!(!matches!(alone[0].state, State::Rascal { .. }));
+        assert!(!matches!(alone[0].state, State::Rascal { act: RascalAct::Toss { .. } | RascalAct::Sneak { .. }, .. }));
     }
 }
 
