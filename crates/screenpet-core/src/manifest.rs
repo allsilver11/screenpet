@@ -264,6 +264,12 @@ pub struct PetManifest {
     /// 😜 말썽이: 💣 만화 폭탄으로 곁의 펫을 휙 날리고 👊 콕 찌르고 도망 (RASCAL_ANIMS가 다 있을 때만 — is_prankster())
     #[serde(default)]
     pub prankster: bool,
+    /// ❄️ 얼음공주: 얼음 지팡이로 🌨️ 눈꽃 회오리·🧊 꽁꽁 (cast 그림이 있을 때만 — is_frost_wand(); 주문 spells와는 따로)
+    #[serde(default)]
+    pub frost_wand: bool,
+    /// 🌹 빨간머리공주: 🏃🤗 곁의 펫에게 달려가 꼭 안기 (hug 그림이 있을 때만 — is_hugger(); 해그리드 일과는 따로)
+    #[serde(default)]
+    pub hugger: bool,
     /// 🧳 해리·헤르미온느·볼드모트: 놓인 물건을 포트키로 짝 물건 옆으로 순간이동 (SPELL_ANIMS가 있을 때만 — uses_portkeys())
     #[serde(default)]
     pub portkey: bool,
@@ -452,6 +458,16 @@ impl PetManifest {
     /// 😜 말썽이 (RASCAL_ANIMS 그림이 다 있어야 함)
     pub fn is_prankster(&self) -> bool {
         self.prankster && RASCAL_ANIMS.iter().all(|a| self.has_anim(a))
+    }
+
+    /// ❄️ 얼음공주 (cast 그림이 있어야 함)
+    pub fn is_frost_wand(&self) -> bool {
+        self.frost_wand && SPELL_ANIMS.iter().all(|a| self.has_anim(a))
+    }
+
+    /// 🌹 빨간머리공주 (hug 그림이 있어야 함)
+    pub fn is_hugger(&self) -> bool {
+        self.hugger && self.has_anim("hug")
     }
 
     /// ✨ 쓸 수 있는 주문 (SPELL_ANIMS 그림이 없으면 없음)
@@ -999,6 +1015,8 @@ mod tests {
             assert_eq!((c.rides_broom, c.seeker, c.bookworm, c.bag_cleaner), (wizard || id == "hagrid", id == "harry", id == "hermione", id == "hermione"), "{id}");
             assert_eq!((c.dragon, c.gamekeeper), (id == "hagrid", id == "hagrid"), "{id}");
             assert_eq!((m.is_prankster(), c.prankster), (id == "rascal", id == "rascal"), "😜 {id}");
+            assert_eq!((m.is_frost_wand(), c.frost_wand), (id == "iceprincess", id == "iceprincess"), "❄️ {id}");
+            assert_eq!((m.is_hugger(), c.hugger), (id == "redprincess", id == "redprincess"), "🌹 {id}");
         }
         let h = parse_manifest(&read("harry")).unwrap();
         assert_eq!(h.name, "해리포터");
@@ -1072,6 +1090,16 @@ mod tests {
         assert!(r.is_prankster() && r.can_climb() && r.juggles() && !r.rides_broom() && r.spell_set().is_empty() && !r.is_gamekeeper());
         assert_eq!(r.size_mult(Stage::Teenager), harry.size_mult(Stage::Teenager));
         assert!(!parse_manifest(&read("rascal").replace(r#""toss""#, r#""toss_x""#)).unwrap().is_prankster());
+        // ❄️ 얼음공주: 얼음 지팡이 (frost_wand + cast 그림 — 주문은 없음) · 🌹 빨간머리공주: 달려가 안기 (hugger + hug 그림 — 해그리드 일은 안 함)
+        let ice = parse_manifest(&read("iceprincess")).unwrap();
+        assert_eq!(ice.name, "얼음공주");
+        assert!(ice.is_frost_wand() && ice.can_climb() && !ice.juggles() && !ice.rides_broom() && ice.spell_set().is_empty() && !ice.uses_portkeys());
+        assert!(!parse_manifest(&read("iceprincess").replace(r#""cast""#, r#""cast_x""#)).unwrap().is_frost_wand());
+        let red = parse_manifest(&read("redprincess")).unwrap();
+        assert_eq!(red.name, "빨간머리공주");
+        assert!(red.is_hugger() && red.can_climb() && !red.juggles() && !red.is_gamekeeper() && red.hop_share() > 0.3);
+        assert!(!parse_manifest(&read("redprincess").replace(r#""hug""#, r#""hug_x""#)).unwrap().is_hugger());
+        assert_eq!((ice.size_mult(Stage::Teenager), red.size_mult(Stage::Teenager)), (harry.size_mult(Stage::Teenager), harry.size_mult(Stage::Teenager)));
     }
 
     /// 🐱 툭툭은 고양이, 🐿️ 볼 빵빵은 다람쥐만 (v0.6.3)

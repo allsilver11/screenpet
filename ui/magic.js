@@ -40,7 +40,7 @@ const MG_POP_SECS = 0.6;
 const MG_RED = ["rgba(255,70,60,", "rgba(255,200,190,"];
 const MG_GREEN = ["rgba(60,230,90,", "rgba(210,255,200,"];
 const MG_GOLD = ["rgba(255,196,60,", "rgba(255,246,200,"];
-const MG_KINDS = ["bolt", "duel", "snake", "stag", "otter", "soul", "frost", "frost_wipe", "egg", "hatchling", "campfire", "wand", "glow", "puff", "bomb", "boom", "anger", "pebble", "crack", "net", "letters"];
+const MG_KINDS = ["bolt", "duel", "snake", "stag", "otter", "soul", "frost", "frost_wipe", "egg", "hatchling", "campfire", "wand", "glow", "puff", "bomb", "boom", "anger", "pebble", "crack", "net", "letters", "flurry", "ice_cube", "hearts"];
 // 🔤 글자가 쏟아져 사라지기까지 (초 — 코어 LETTER_SECS) · 한 무더기 글자 수
 const MG_LETTER_SECS = 4.5;
 const MG_LETTER_N = 16;
@@ -82,6 +82,8 @@ function mgOk(f) {
     return Number.isFinite(f.x) && Number.isFinite(f.y) && f.w > 0 && f.w < 8000 && f.h > 0 && f.h < 4000 && Number.isFinite(f.k) && Number.isFinite(f.tear);
   if (f.kind === "letters")
     return Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.floor) && Number.isFinite(f.dir) && f.size > 0 && f.size < 1000 && Number.isFinite(f.t) && Number.isFinite(f.seed);
+  if (f.kind === "flurry" || f.kind === "ice_cube" || f.kind === "hearts")
+    return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.k);
   if (f.kind === "hatchling") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.t) && f.len > 0;
   return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.alpha);
 }
@@ -1207,6 +1209,113 @@ function mgLetters(f) {
   mgCtx.restore();
 }
 
+// ❄️ 눈꽃 하나: 가운데를 지나는 세 줄 + 끝마다 작은 갈래 (반지름 r, 돌린 각 a)
+function mgFlake(x, y, r, a) {
+  mgCtx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const b = a + (i * Math.PI) / 3;
+    const dx = Math.cos(b) * r;
+    const dy = Math.sin(b) * r;
+    mgCtx.moveTo(x - dx, y - dy);
+    mgCtx.lineTo(x + dx, y + dy);
+    for (const sd of [-1, 1]) {
+      const tx = x + sd * dx * 0.6;
+      const ty = y + sd * dy * 0.6;
+      for (const da of [-0.7, 0.7]) {
+        const c = b + da + (sd < 0 ? Math.PI : 0);
+        mgCtx.moveTo(tx, ty);
+        mgCtx.lineTo(tx + Math.cos(c) * r * 0.3, ty + Math.sin(c) * r * 0.3);
+      }
+    }
+  }
+  mgCtx.stroke();
+}
+
+// ❄️ 얼음공주 눈꽃 회오리: 그 펫 몸 둘레를 빙글빙글 도는 눈꽃 여덟 (위로 살짝 떠오르며, 처음엔 퍼지고 끝엔 흐려짐)
+function mgFlurry(f, t) {
+  const k = Math.max(0, Math.min(1, f.k));
+  const fade = Math.min(1, k * 6) * (1 - k);
+  if (fade <= 0) return;
+  const s = f.size;
+  const cy = f.y - s * 0.45;
+  mgCtx.save();
+  mgCtx.lineCap = "round";
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + k * Math.PI * 3;
+    const rx = s * (0.3 + 0.12 * Math.min(1, k * 4));
+    const x = f.x + Math.cos(a) * rx;
+    const y = cy + Math.sin(a) * rx * 0.55 - s * 0.25 * k + (i % 2 ? s * 0.12 : -s * 0.1);
+    const r = s * (i % 3 === 0 ? 0.07 : 0.045);
+    mgCtx.strokeStyle = `rgba(80,170,230,${0.7 * fade})`;
+    mgCtx.lineWidth = Math.max(1.5, r * 0.45);
+    mgFlake(x, y, r, a + t * 2);
+    mgCtx.strokeStyle = `rgba(240,252,255,${fade})`;
+    mgCtx.lineWidth = Math.max(1, r * 0.2);
+    mgFlake(x, y, r, a + t * 2);
+  }
+  mgCtx.restore();
+}
+
+// 🧊 얼음 상자: 펫 몸을 덮은 반투명 하늘색 네모 + 흰 윤기 줄 (끝 무렵 아래로 녹아 내려앉으며 흐려짐)
+function mgIceCube(f) {
+  const k = Math.max(0, Math.min(1, f.k));
+  const melt = k > 0.8 ? (k - 0.8) / 0.2 : 0;
+  const alpha = 1 - melt;
+  if (alpha <= 0) return;
+  const w = f.size;
+  const h = f.size * 1.05 * (1 - 0.5 * melt);
+  const x = f.x - w / 2;
+  const y = f.y - h;
+  mgCtx.save();
+  mgCtx.fillStyle = `rgba(170,220,250,${0.45 * alpha})`;
+  mgCtx.fillRect(x, y, w, h);
+  mgCtx.strokeStyle = `rgba(90,170,230,${0.9 * alpha})`;
+  mgCtx.lineWidth = Math.max(1.5, w * 0.03);
+  mgCtx.strokeRect(x, y, w, h);
+  mgCtx.strokeStyle = `rgba(255,255,255,${0.85 * alpha})`;
+  mgCtx.lineWidth = Math.max(1.5, w * 0.04);
+  mgCtx.beginPath();
+  mgCtx.moveTo(x + w * 0.12, y + h * 0.35);
+  mgCtx.lineTo(x + w * 0.3, y + h * 0.12);
+  mgCtx.moveTo(x + w * 0.14, y + h * 0.55);
+  mgCtx.lineTo(x + w * 0.22, y + h * 0.45);
+  mgCtx.stroke();
+  mgCtx.restore();
+}
+
+// 하트 하나 (가운데 x, y — 반지름 r)
+function mgHeart(x, y, r) {
+  mgCtx.beginPath();
+  mgCtx.moveTo(x, y + r * 0.9);
+  mgCtx.bezierCurveTo(x - r * 1.4, y - r * 0.1, x - r * 0.6, y - r * 1.1, x, y - r * 0.35);
+  mgCtx.bezierCurveTo(x + r * 0.6, y - r * 1.1, x + r * 1.4, y - r * 0.1, x, y + r * 0.9);
+  mgCtx.closePath();
+  mgCtx.fill();
+  mgCtx.stroke();
+}
+
+// 🌹 빨간머리공주 하트: 둘 사이에서 하트 넷이 차례로 퐁 솟아 흔들리며 떠오르다 흐려짐
+function mgHearts(f, t) {
+  const k = Math.max(0, Math.min(1, f.k));
+  if (k >= 1) return;
+  const s = f.size;
+  mgCtx.save();
+  mgCtx.lineJoin = "round";
+  for (let i = 0; i < 4; i++) {
+    const u = (k * 1.6 - i * 0.18) % 1;
+    if (u <= 0) continue;
+    const a = Math.min(1, u * 5) * (1 - u);
+    const x = f.x + Math.sin(u * 6 + i * 2) * s * 0.12 + (i - 1.5) * s * 0.08;
+    const y = f.y - u * s * 0.6;
+    const r = s * (0.06 + 0.04 * Math.min(1, u * 3));
+    mgCtx.fillStyle = `rgba(246,116,140,${a})`;
+    mgCtx.strokeStyle = `rgba(150,40,70,${a})`;
+    mgCtx.lineWidth = Math.max(1, r * 0.18);
+    mgHeart(x, y, r);
+  }
+  mgCtx.restore();
+}
+
 function mgDraw(f, t) {
   if (f.kind === "bolt") mgBeam(f.from, f.to, f.width, mgColor(f.color), t, 1);
   else if (f.kind === "duel") mgDuel(f, t);
@@ -1229,6 +1338,9 @@ function mgDraw(f, t) {
   else if (f.kind === "crack") mgCrack(f);
   else if (f.kind === "net") mgNet(f, t);
   else if (f.kind === "letters") mgLetters(f);
+  else if (f.kind === "flurry") mgFlurry(f, t);
+  else if (f.kind === "ice_cube") mgIceCube(f);
+  else if (f.kind === "hearts") mgHearts(f, t);
 }
 
 // 한 프레임: 서리 → 서리 닦은 자리 → 뱀 → 영혼 줄기 → 빛줄기·사슴·수달 순으로, 흐려지는 빛줄기·펑까지. 움직이는 것이 남았으면 다음 프레임
@@ -1239,7 +1351,7 @@ function drawMagic() {
   mgGhosts = mgGhosts.filter((g) => (now - g.born) / 1000 < MG_FADE);
   mgPops = mgPops.filter((p) => (now - p.born) / 1000 < MG_POP_SECS);
   mgCtx.clearRect(0, 0, mgCanvas.width, mgCanvas.height);
-  for (const kind of ["frost", "frost_wipe", "campfire", "snake", "egg", "hatchling", "wand", "soul", "bolt", "duel", "stag", "otter", "glow", "puff", "crack", "net", "letters", "bomb", "boom", "anger", "pebble"]) for (const f of mgFx) if (f.kind === kind) mgDraw(f, t);
+  for (const kind of ["frost", "frost_wipe", "campfire", "snake", "egg", "hatchling", "wand", "soul", "bolt", "duel", "stag", "otter", "glow", "puff", "crack", "net", "letters", "ice_cube", "flurry", "hearts", "bomb", "boom", "anger", "pebble"]) for (const f of mgFx) if (f.kind === kind) mgDraw(f, t);
   for (const g of mgGhosts) mgBeam(g.fx.from, g.fx.to, g.fx.width, mgColor(g.fx.color), t, 1 - (now - g.born) / 1000 / MG_FADE);
   for (const p of mgPops) mgPop(p, (now - p.born) / 1000 / MG_POP_SECS);
   if (mgMoving()) mgFrame = requestAnimationFrame(drawMagic);
@@ -1296,6 +1408,9 @@ if (window.__TAURI__) {
       { kind: "crack", x: W * 0.62, y: H * 0.25, size: 150, seed: 7, alpha: 1 },
       { kind: "pebble", x: W * 0.4, y: H * 0.2, size: 8 + 30 * ((t % 1) / 1), k: (t % 1) / 1 },
       { kind: "net", x: W * 0.45, y: H * 0.95, w: 260, h: 120, k: 1, tear: Math.max(0, ((t % 6) - 5)) },
+      { kind: "flurry", x: W * 0.2, y: H * 0.5, size: 140, k: (t % 2.4) / 2.4 },
+      { kind: "ice_cube", x: W * 0.35, y: H * 0.5, size: 90, k: (t % 4) / 4 },
+      { kind: "hearts", x: W * 0.8, y: H * 0.4, size: 110, k: (t % 2.2) / 2.2 },
       { kind: "letters", x: W * 0.9, y: H * 0.85, floor: H * 0.95, dir: -1, size: 22, t: t % 4.5, seed: 11 },
     ]);
     requestAnimationFrame(demo);

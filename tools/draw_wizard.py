@@ -94,6 +94,9 @@ class Look:
     sole: tuple = None  # 운동화 밑창 줄 색 (None이면 없음 — 구두)
     shorts: bool = False  # 반바지: 무릎 아래는 맨다리 (살색)
     back_prop: Callable = None  # back_prop(view_, hx0, waist, bottom, tw) → 엉덩이 뒷주머니에 꽂힌 것 Part 또는 None (말썽이 새총)
+    collar: Callable = None  # collar(view_, cx, top, tw) → 목도리 자리에 두르는 Part (❄️ 얼음공주 흰 털 목깃) — 목도리가 없을 때만
+    mitten: tuple = None  # 손 색 (❄️ 얼음공주 벙어리장갑) — None이면 맨손 살색
+    trim: tuple = None  # 로브(드레스) 아랫단을 따라 찍는 작은 점 색 (❄️ 눈꽃 단 · 🌹 금색 단) — None이면 없음
 
 
 _LOOK = {}  # 지금 그리는 종의 Look (poses_for가 칸마다 바꿈)
@@ -440,8 +443,8 @@ def wizard(*, view_="side", hip=None, rot=0.0, head_rot=0.0, head_d=(0.0, 0.0), 
                         toe=(1 if side_view else 0) if view_ != "back" else 0, point=point, lower=bare, sole=lk.sole)
             leg_parts.append(p)
             end = target(sh_roots[j], arms[j], s["arm"], arm_sides[j])
-            p, _ = limb(sh_roots[j], end, s["arm"], aw, lk.robe_far if far else lk.robe, lk.skin_shade if far else lk.skin, arm_pref[j],
-                        open_hand=open_hand[j])
+            hand_col = (lk.skin_shade if far else lk.skin) if lk.mitten is None else (tuple(int(c * 0.85) for c in lk.mitten) if far else lk.mitten)
+            p, _ = limb(sh_roots[j], end, s["arm"], aw, lk.robe_far if far else lk.robe, hand_col, arm_pref[j], open_hand=open_hand[j])
             arm_parts.append(p)
             hands.append(end)
         wand_p = None
@@ -464,6 +467,8 @@ def wizard(*, view_="side", hip=None, rot=0.0, head_rot=0.0, head_d=(0.0, 0.0), 
                 pts, rmarks = robe_side(hx0, waist, bottom, tw, robe)
                 tshape.append(T(*pts))
                 marks += rmarks
+                if lk.trim:  # 아랫단 따라 작은 점 (드레스 단 무늬)
+                    marks.append(([C(x, y - 1.8, 1.3) for x, y in pts[1:-1:3]], lk.trim))
                 # 앞섶 (가슴 앞쪽 가장자리에 회색 스웨터 한 줄)
                 marks.append(([L([(hx0 + tw * 0.86, top + 3), (hx0 + tw * 0.9, waist)], 2.6)], lk.jumper))
             else:
@@ -476,6 +481,8 @@ def wizard(*, view_="side", hip=None, rot=0.0, head_rot=0.0, head_d=(0.0, 0.0), 
                 r_, l_ = (hx0 + tw * 0.92 + spread + sway, hem_y), (hx0 - tw * 0.92 - spread + sway, hem_y)
                 hem = wave_line(r_, l_, 3, min(2.6, ln * 0.12), (0, -1))
                 tshape.append(T((hx0 - tw * 0.84, waist), (hx0 + tw * 0.84, waist), *hem))
+                if lk.trim:  # 아랫단 따라 작은 점 (드레스 단 무늬)
+                    marks.append(([C(x, y - 1.8, 1.3) for x, y in hem[::3]], lk.trim))
                 if view_ == "front":
                     # 앞섶이 열려 회색 스웨터가 보임 (목도리 아래에서 허리까지 좁아짐) + 아랫단까지 여밈 선
                     marks.append(([T((hx0 - tw * 0.36, top), (hx0 + tw * 0.36, top), (hx0 + 1.4, waist + 1), (hx0 - 1.4, waist + 1))], lk.jumper))
@@ -489,7 +496,7 @@ def wizard(*, view_="side", hip=None, rot=0.0, head_rot=0.0, head_d=(0.0, 0.0), 
             torso = Part(tshape, lk.robe, marks, outline=True, grow=0)
             pocket = lk.back_prop(view_, hx0, waist, bottom, tw) if lk.back_prop and view_ != "front" else None
             neck = (hx0 + (1.5 if side_view else 0.0), top)
-            band = scarf_band(view_, neck[0], top + 1.0, tw) if lk.scarf else None
+            band = scarf_band(view_, neck[0], top + 1.0, tw) if lk.scarf else (lk.collar(view_, neck[0], top + 1.0, tw) if lk.collar else None)
             tail = None
             if scarf is not False and lk.scarf:
                 sl = (th * 0.85 + s["leg"] * 0.25) * scarf.get("len", 1.0)

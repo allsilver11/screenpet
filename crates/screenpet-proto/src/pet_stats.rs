@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 /// 릴레이가 아는 펫 종류 (ui/pets 폴더 이름). 여기 없는 이름은 모두 [`OTHER`]로 셈 — 아무 글자나 쌓이지 않게
 pub const SPECIES: &[&str] = &[
-    "bat", "cat", "dementor", "dino_green", "dino_yellow", "hagrid", "harry", "hermione", "heumul", "musoe", "penguin", "pumpkin", "rabbit", "rascal", "rudolph", "santa", "snowman", "spider", "squirrel", "super", "voldemort",
+    "bat", "cat", "dementor", "dino_green", "dino_yellow", "hagrid", "harry", "hermione", "heumul", "iceprincess", "musoe", "penguin", "pumpkin", "rabbit", "rascal", "redprincess", "rudolph", "santa", "snowman", "spider", "squirrel", "super", "voldemort",
 ];
 /// 모르는 종류·이상한 버전을 세는 칸
 pub const OTHER: &str = "other";

@@ -977,6 +977,9 @@ const EXTRA_SPEECH = {
   grr: ["grr!", "hmph!"],
   // 😜 말썽이가 창 옆면을 뻥 (코어 brain_rascal_pranks.rs — 새총 금은 oops, 그물은 gotcha)
   kick: ["hiya!", "kick!"],
+  // ❄️ 얼음공주 지팡이 (코어 brain_iceprincess.rs — 녹으면 brr) · 🌹 빨간머리공주 달려가 안기 (brain_redprincess.rs)
+  frosty: ["Snowflakes!", "Sparkle~"],
+  hug_time: ["Hug time!", "Friend!"],
   // 펫끼리 놀기 더 (코어 social_romp.rs): 🥊 투닥투닥 / 😈 몰래 찌르고 키득 · 찔려서 화들짝 / 🫸 되밀기 / 🏁 달리기 시합 / 💬 수다 (먼저 · 받는 쪽)
   scuffle: ["hey!", "mine!", "grr", "grr!"],
   hehe: ["hehe", "hehe~"],
@@ -1039,6 +1042,8 @@ const CURSOR_LINES = {
   dementor: ["hhhhh...", "..."],
   hagrid: ["Blimey!", "Oi, little one!"],
   rascal: ["hehe!", "boop!"],
+  iceprincess: ["Sparkle~", "Hello!"],
+  redprincess: ["Hiya!", "Gotcha!"],
 };
 const speech = setupSpeech({
   bubbleEl,

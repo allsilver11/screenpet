@@ -564,7 +564,7 @@ impl Pet {
 /// 같은 화면 동물들의 일 — 앱이 매 틱 동물 update 전에: 흐물이들(과 🕷️ 거미인간)에게 다른 동물을 보여 줌
 pub fn notice_pets<T: AsRef<Pet> + AsMut<Pet>>(pets: &mut [T]) {
     // 👻 디멘터도 봄 — 다른 펫 머리 위로 다가감 (brain_dementor.rs stalk_target)
-    let sees = |p: &Pet| (p.cfg.hoists && p.cfg.juggler) || p.cfg.slings_webs || p.cfg.rides_bike || !p.cfg.spells.is_empty() || p.cfg.dementor || p.cfg.gamekeeper || p.cfg.prankster;
+    let sees = |p: &Pet| (p.cfg.hoists && p.cfg.juggler) || p.cfg.slings_webs || p.cfg.rides_bike || !p.cfg.spells.is_empty() || p.cfg.dementor || p.cfg.gamekeeper || p.cfg.prankster || p.cfg.frost_wand || p.cfg.hugger;
     if !pets.iter().any(|p| sees(p.as_ref())) {
         return;
     }
@@ -605,6 +605,9 @@ pub fn sync_lifts<T: AsRef<Pet> + AsMut<Pet>>(pets: &mut [T]) -> Vec<CarriedOut>
     super::hagrid_moves::sync_hagrid(pets);
     // 💥 말썽이 폭탄에 날아가기 · 👊 찔린 펫이 쫓기 (brain_rascal.rs)
     super::rascal_moves::sync_rascal(pets);
+    // 🧊 얼음공주 지팡이에 꽁꽁 · 🤗 빨간머리공주에게 안김
+    super::ice_moves::sync_ice(pets);
+    super::redprincess_moves::sync_hugs(pets);
     let mut out = Vec::new();
     let find = |pets: &[T], key: u64| pets.iter().position(|p| p.as_ref().social_key == key);
     for i in 0..pets.len() {

@@ -5,7 +5,7 @@
 - 주변 (가로세로 ±10px, 128 기준)에 아무것도 없는 아주 작은 덩어리 (6px 미만)가 없음 = 그림 옆에 떨어진 점·티끌
 - 같은 동작의 이웃 칸끼리 발바닥 높이가 갑자기 뛰지 않음 (뛰기·날기·매달리기처럼 원래 들썩이는 동작은 뺌)
 
-뒷모습 (climb·slide)은 머리를 팔 위에 그림 — 그리는 순서라 각 그림 테스트가 봄 (test_draw_bat·harry·hermione·hagrid·musoe·rascal·spider·super
+뒷모습 (climb·slide)은 머리를 팔 위에 그림 — 그리는 순서라 각 그림 테스트가 봄 (test_draw_bat·harry·hermione·hagrid·iceprincess·musoe·rascal·redprincess·spider·super
 back_view_head_covers_the_arms). 찾은 것은 실패 글에 동물·단계·동작·칸·자리로 나옴
 """
 import json

@@ -32,6 +32,8 @@ pub(crate) fn pet_cfg() -> PetConfig {
         patronus: None,
         gamekeeper: false,
         prankster: false,
+        frost_wand: false,
+        hugger: false,
         portkey: false,
         dragon: false,
         size: 128.0,

@@ -155,6 +155,24 @@
   날아가는 폭탄·펑·💢는 덮개 창 `ui/magic.js` bomb·boom·anger) · `laugh` 배 잡고 깔깔 (2칸 반복) · `trip` 뒷짐 지고 가까운 발을 쓱 (2칸 한 번 — 발 걸기·창 차기) ·
   `sling` 앞모습으로 새총을 겨눠 한쪽 눈 찡긋 → 퓽 (3칸 한 번 — 돌멩이·금·그물·글자는 덮개 창 pebble·crack·net·letters).
 
+## 얼음공주 (얼음 지팡이 꼬마 공주 — 마법사 몸)
+
+- 그림은 `tools/draw_wizard.py` (마법사 공통 몸) + `tools/draw_iceprincess.py` (생김새 Look·지팡이 동작 — `SPECIES["iceprincess"]`, `python tools/draw_iceprincess.py` →
+  미리보기 `tools/preview/stages_iceprincess.png`·`climb_iceprincess.png`·`wizard_iceprincess.png`). 우리만의 그림: 은빛 라일락 단발 + 정수리 양쪽에 높게 묶은
+  동그란 쌍둥이 머리 방울, 눈꽃 수정 티아라, 얼음빛 파란 눈, 하늘색 퐁신한 짧은 드레스 (로브 길이 `Look.dims robe`, 흰 눈꽃 단 `Look.trim`), 흰 털 목깃
+  (`Look.collar` — 목도리 자리), 보랏빛 벙어리장갑 (`Look.mitten`), 흰 타이츠·파란 장화, 끝에 눈꽃이 달린 얼음 지팡이 (`Look.prop`).
+- pet.json `frost_wand` (코어 brain_iceprincess.rs — `cast` 그림이 있어야, `is_frost_wand()`; 주문 `spells`는 없음), 보통 집, 🍧 빙수 (`hand_shaved_ice`), stage_size 0.85.
+- 특기 동작: `cast` 지팡이를 젖혔다 휙 → 끝에 큰 눈꽃 (3칸 한 번, 지팡이 끝 = grip.cast — 눈꽃 회오리·얼음 상자는 덮개 창 `ui/magic.js` flurry·ice_cube).
+
+## 빨간머리공주 (포옹쟁이 꼬마 공주 — 마법사 몸)
+
+- 그림은 `tools/draw_wizard.py` + `tools/draw_redprincess.py` (`SPECIES["redprincess"]`, `python tools/draw_redprincess.py` → 미리보기
+  `tools/preview/stages_redprincess.png`·`climb_redprincess.png`·`wizard_redprincess.png`). 우리만의 그림: 어깨까지 크게 부푼 몽글몽글 구릿빛 빨간 곱슬머리
+  (옆으로 쓸어 넘긴 곱슬 앞머리), 작은 금관 (파란 보석), 귀 위 장미 한 송이, 주근깨, 호박빛 눈, 산호색 퐁신한 드레스 (크림색 앞판, 금색 단 `Look.trim`),
+  흰 타이츠·갈색 장화. 지팡이 없음.
+- pet.json `hugger` (코어 brain_redprincess.rs — `hug` 그림이 있어야, `is_hugger()`), `hop_share` 0.35 (통통 튀는 걸음), 보통 집, 🍭 막대사탕 (`hand_lollipop`), stage_size 0.85.
+- 특기 동작: `hug` 두 팔을 가슴 높이 앞으로 둥글게 내밀어 꼭 + 하트 퐁 (2칸 반복 — 둘 위의 하트는 덮개 창 `ui/magic.js` hearts). 안긴 펫은 `heart` 그림.
+
 ## 거미인간 (줄을 쏘는 꼬마 영웅)
 - 그림은 `tools/draw_spider.py` (draw_pets 엔진, 모든 동작이 자기 포즈 — `SPECIES["spider"]`에 등록, `python tools/draw_pets.py`도 함께 만든다. 거미인간만: `python tools/draw_spider.py` → 미리보기 `tools/preview/stages_spider.png`·`climb_spider.png`).
 - `pet.json`: `"web_slinger": true` (코어 `PetManifest::slings_webs` — `WEB_ANIMS` 다섯이 다 있어야), `"personality": "playful"`, 좋아하는 음식 🪰 파리, `stage_size` 모든 단계 0.85, 대사 `thwip`·`web`·`web_swing`·`hero_land`·`gotcha`·`yeet` (짧은 영어). 선택 동작: `climb`·`slide`·`lookup` + `shoot`·`web_swing`·`hero_land`·`web_pull`·`web_whirl`.

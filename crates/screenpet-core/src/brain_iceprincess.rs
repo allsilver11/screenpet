@@ -1,0 +1,219 @@
+//! ❄️ 얼음공주 (pet.json `frost_wand` + cast 그림 — PetConfig::frost_wand) — brain.rs의 자식 모듈. 다치는 일 없는 가벼운 눈꽃 장난.
+//!
+//! - 🌨️ 눈꽃 회오리 (State::Frost — cast 그림): 가끔 (CALM_SECS마다까지) 가로 REACH·세로 RISE (몸 크기 배) 안의 가장 가까운 펫 쪽을 보고
+//!   얼음 지팡이를 휙 ("Snowflakes!") → CAST_HIT에 그 펫 둘레로 FLURRY_SECS 동안 눈꽃이 빙글빙글 (덮개 창 MagicFx::Flurry).
+//!   곁에 아무도 없으면 자기 둘레에 반짝 눈꽃
+//! - 🧊 꽁꽁 (State::Frozen — 누구나): FREEZE_CHANCE 몫으로 그 펫이 FREEZE_SECS 동안 얼음 상자 속에 가만히 (덮개 창 MagicFx::IceCube, 끝에 녹음) →
+//!   "brr!" 하고 평소대로
+//! - 훅: sync_ice (앱이 매 틱 동물 update 뒤에 — sync_lifts가 부름): 방금 꽁꽁 맞은 펫을 얼림
+//!
+//! 주사위는 자기 주사위(IceMood.rng)로 굴림 — 평소 동작과 다른 동물의 주사위 순서는 그대로.
+
+use super::hoist_moves::PetSpot;
+use super::*;
+use crate::magic::MagicFx;
+
+/// 처음 지팡이를 휘두를 수 있게 되는 때 (clock 초)
+pub const FIRST_SECS: f64 = 15.0;
+/// 한가할 때 지팡이를 떠올리는 빈도 (초당 — 🌱 power를 곱함)
+pub const ACT_RATE: f64 = 0.1;
+/// 한 번 휘두른 뒤 다음까지 (초)
+pub const CALM_SECS: (f64, f64) = (35.0, 80.0);
+/// 과녁 펫: 가로 REACH · 세로 RISE 안 (내 몸 크기 배)
+pub const REACH: f64 = 5.0;
+pub const RISE: f64 = 2.0;
+/// 지팡이 휘두르기 (cast 3칸 + 끝에 잠깐) · 눈꽃이 나가는 때 (초 — 마법사 주문과 같은 박자)
+pub const CAST_SECS: f64 = crate::wizard::CAST_SECS;
+pub const CAST_HIT: f64 = crate::wizard::CAST_HIT;
+/// 🌨️ 눈꽃 회오리가 도는 시간 (초) · 크기 (그 펫 몸 크기 배)
+pub const FLURRY_SECS: f64 = 2.4;
+pub const FLURRY_SIZE: f64 = 1.1;
+/// 🧊 과녁 펫이 얼음 상자에 갇히는 몫 · 시간 (초) · 상자 크기 (그 펫 몸 크기 배)
+pub const FREEZE_CHANCE: f64 = 0.35;
+pub const FREEZE_SECS: (f64, f64) = (3.0, 4.5);
+pub const CUBE_SIZE: f64 = 0.8;
+
+/// 🌨️ 빙글빙글 도는 눈꽃 회오리 하나 (물리 px — 가운데 x, 발밑 y)
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flurry {
+    pub x: f64,
+    pub y: f64,
+    /// 회오리 크기 (물리 px)
+    pub size: f64,
+    /// 생긴 뒤 흐른 시간 (초)
+    pub t: f64,
+}
+
+/// 얼음공주의 기억 (지팡이·눈꽃) · 얼은 펫의 주사위 (누구나)
+#[derive(Debug, Clone)]
+pub struct IceMood {
+    pub(super) rng: fastrand::Rng,
+    /// 이 시각(clock)부터 지팡이를 휘두를 수 있음
+    pub(super) ready_at: f64,
+    /// 🌨️ 도는 눈꽃 회오리
+    pub(super) flurries: Vec<Flurry>,
+    /// 🧊 방금 꽁꽁 맞은 펫 (sync_ice가 한 번 꺼냄)
+    freeze_now: Option<u64>,
+    /// 🧊 과녁이 얼 몫 (보통 FREEZE_CHANCE — 테스트가 바꿈)
+    pub(super) freeze_chance: f64,
+}
+
+impl IceMood {
+    /// 시드로 난수를 따로 둠. 첫 지팡이는 FIRST_SECS 뒤부터
+    pub(super) fn new(seed: u64) -> Self {
+        IceMood { rng: fastrand::Rng::with_seed(seed ^ 0x1ce_0c0d), ready_at: FIRST_SECS, flurries: Vec::new(), freeze_now: None, freeze_chance: FREEZE_CHANCE }
+    }
+}
+
+impl Pet {
+    /// ❄️ 얼음공주임
+    pub fn is_ice_princess(&self) -> bool {
+        self.cfg.frost_wand
+    }
+
+    /// 🧊 얼음 상자 속에 꽁꽁
+    pub fn is_frozen(&self) -> bool {
+        matches!(self.state, State::Frozen { .. })
+    }
+
+    /// 매 틱 (상태와 상관없이): 눈꽃 회오리가 돌다 때가 되면 사라짐 (얼음공주가 화면을 떠나면 바로)
+    pub(super) fn ice_tick(&mut self, dt: f64) {
+        if matches!(self.state, State::Away) {
+            self.ice.flurries.clear();
+            return;
+        }
+        for f in self.ice.flurries.iter_mut() {
+            f.t += dt;
+        }
+        self.ice.flurries.retain(|f| f.t < FLURRY_SECS);
+    }
+
+    /// 매 틱 (해그리드 놀이 옆): 휘두르는 중이면 그 한 틱, 아니면 가끔 지팡이를 휙. 처리했으면 true
+    pub(super) fn update_frost(&mut self, dt: f64, world: &World) -> bool {
+        if !self.cfg.frost_wand {
+            return false;
+        }
+        if let State::Frost { key, freeze, fired, t } = self.state {
+            self.tick_wand(world, key, freeze, fired, t + dt);
+            return true;
+        }
+        if !self.play_free() || self.romp_interrupted() || self.is_user_away() || self.clock < self.ice.ready_at {
+            return false;
+        }
+        if self.ice.rng.f64() >= ACT_RATE * self.power() * dt {
+            return false;
+        }
+        self.start_frost()
+    }
+
+    /// 과녁 펫: 디딤판에 선 다른 펫 중 가로 REACH·세로 RISE 안의 가장 가까운 펫
+    fn frost_target(&self) -> Option<PetSpot> {
+        let (x, y, size) = (self.body.x, self.body.y, self.cfg.size);
+        self.hoist
+            .spots
+            .iter()
+            .filter(|s| s.owner.is_some() && s.key != self.social_key)
+            .filter(|s| (s.x - x).abs() <= REACH * size && (s.y - y).abs() <= RISE * size)
+            .min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()))
+            .copied()
+    }
+
+    /// ❄️ 지팡이를 휘두르기 시작함: 곁의 펫이 있으면 그쪽을 보고 (FREEZE_CHANCE 몫으로 꽁꽁), 없으면 자기 둘레에 반짝. 시작했으면 true
+    pub(crate) fn start_frost(&mut self) -> bool {
+        if !self.cfg.frost_wand || self.standing.is_none() {
+            return false;
+        }
+        let spot = self.frost_target();
+        let key = spot.map(|s| s.key);
+        if let Some(s) = spot {
+            if (s.x - self.body.x).abs() > 1.0 {
+                self.facing = (s.x - self.body.x).signum();
+            }
+        }
+        let freeze = spot.is_some_and(|s| s.liftable) && self.ice.rng.f64() < self.ice.freeze_chance;
+        self.pacing.after_beat = None;
+        self.clear_hover();
+        self.ice.ready_at = self.clock + behavior::range(&mut self.ice.rng, CALM_SECS);
+        self.speech = Some(Speech::Frosty);
+        self.state = State::Frost { key, freeze, fired: false, t: 0.0 };
+        true
+    }
+
+    /// 지팡이 한 틱 (t = 이번 틱까지 흐른 시간): CAST_HIT에 눈꽃을 내보내고 CAST_SECS에 끝
+    fn tick_wand(&mut self, world: &World, key: Option<u64>, freeze: bool, fired: bool, t: f64) {
+        if self.romp_interrupted() || self.is_user_away() {
+            self.state = self.rest_beat();
+            return;
+        }
+        if !self.follow_anchor(world) {
+            self.start_fall();
+            return;
+        }
+        let mut fired = fired;
+        if !fired && t >= CAST_HIT {
+            fired = true;
+            let target = key.and_then(|k| self.hoist.spots.iter().find(|s| s.key == k).copied());
+            let (x, y, size) = match target {
+                Some(s) => (s.x, s.y, s.size),
+                None => (self.body.x, self.body.y, self.cfg.size),
+            };
+            self.ice.flurries.push(Flurry { x, y, size: FLURRY_SIZE * size, t: 0.0 });
+            if freeze && target.is_some() {
+                self.ice.freeze_now = key;
+            }
+        }
+        self.state = if t < CAST_SECS { State::Frost { key, freeze, fired, t } } else { self.rest_beat() };
+    }
+
+    /// 🧊 얼음공주 지팡이에 꽁꽁: 쉬거나 걷던 중이면 FREEZE_SECS 동안 얼음 상자 속에 가만히. 얼었으면 true
+    pub fn be_frozen(&mut self) -> bool {
+        if !self.lift_ok() || self.cfg.flies {
+            return false;
+        }
+        self.pacing.after_beat = None;
+        self.clear_hover();
+        self.body.vx = 0.0;
+        let len = behavior::range(&mut self.ice.rng, FREEZE_SECS);
+        self.state = State::Frozen { t: 0.0, len };
+        true
+    }
+
+    /// 🧊 꽁꽁 한 틱 (누구나): 디딤판을 따라 가만히, 다 녹으면 "brr!" 하고 쉼. 처리했으면 true
+    pub(super) fn update_frozen(&mut self, dt: f64, world: &World) -> bool {
+        let State::Frozen { t, len } = self.state else { return false };
+        if !self.follow_anchor(world) {
+            self.start_fall();
+            return true;
+        }
+        let t = t + dt;
+        if t < len {
+            self.state = State::Frozen { t, len };
+        } else {
+            self.speech = Some(Speech::Brr);
+            self.state = self.rest_beat();
+        }
+        true
+    }
+
+    /// 🌨️🧊 덮개 창에 그릴 눈꽃 회오리 (얼음공주) · 얼음 상자 (얼은 펫)
+    pub(super) fn ice_fx(&self, out: &mut Vec<MagicFx>) {
+        for f in &self.ice.flurries {
+            out.push(MagicFx::Flurry { x: f.x, y: f.y, size: f.size, k: (f.t / FLURRY_SECS).clamp(0.0, 1.0) });
+        }
+        if let State::Frozen { t, len } = self.state {
+            out.push(MagicFx::IceCube { x: self.body.x, y: self.body.y, size: CUBE_SIZE * self.cfg.size, k: (t / len.max(0.01)).clamp(0.0, 1.0) });
+        }
+    }
+}
+
+/// 🧊 앱이 매 틱 동물 update 뒤에 (sync_lifts가 부름): 방금 꽁꽁 맞은 펫을 얼림
+pub(super) fn sync_ice<T: AsRef<Pet> + AsMut<Pet>>(pets: &mut [T]) {
+    for i in 0..pets.len() {
+        let Some(key) = pets[i].as_mut().ice.freeze_now.take() else { continue };
+        if let Some(j) = pets.iter().position(|p| p.as_ref().social_key == key) {
+            if j != i {
+                pets[j].as_mut().be_frozen();
+            }
+        }
+    }
+}

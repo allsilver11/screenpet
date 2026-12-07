@@ -574,6 +574,10 @@ pub enum Speech {
     Grr,
     /// 😜 말썽이가 창 옆면을 뻥 참 ("hiya!", brain_rascal_pranks.rs)
     Kick,
+    /// ❄️ 얼음공주가 지팡이를 휙 ("Snowflakes!", brain_iceprincess.rs — 녹으면 Brr)
+    Frosty,
+    /// 🌹 빨간머리공주가 안으러 달려감 ("Hug time!", brain_redprincess.rs)
+    HugTime,
 }
 
 impl Anim {
@@ -793,6 +797,14 @@ pub enum State {
     Rascal { act: rascal_moves::RascalAct, t: f64 },
     /// 💢 말썽이에게 당해 화남 (brain_rascal.rs — 누구나): chase면 쫓아감, 아니면 그 쪽을 째려봄 — t = 시작한 뒤 흐른 시간, len = 전체
     Peeved { t: f64, len: f64, chase: bool },
+    /// ❄️ 얼음공주 — 얼음 지팡이를 휙 (cast 그림, brain_iceprincess.rs): key = 과녁 펫 (없으면 자기 둘레), freeze = 꽁꽁 몫, fired = 눈꽃이 나감
+    Frost { key: Option<u64>, freeze: bool, fired: bool, t: f64 },
+    /// 🧊 얼음공주 지팡이에 얼음 상자 속에 꽁꽁 (brain_iceprincess.rs — 누구나) — t = 얼은 뒤 흐른 시간, len = 전체
+    Frozen { t: f64, len: f64 },
+    /// 🌹 빨간머리공주 — 펫 (key)에게 달려가 (hugging이면 꼭 안는 중) (brain_redprincess.rs) — t = 이 단계에 들어선 뒤 흐른 시간
+    Cuddle { key: u64, hugging: bool, t: f64 },
+    /// 💗 빨간머리공주에게 안김 (brain_redprincess.rs — 누구나): 하트를 품음 — t = 안긴 뒤 흐른 시간, len = 전체
+    Hugged { t: f64, len: f64 },
     /// 💫 Stupefy에 맞아 기절해 쓰러져 있음 (brain_dark.rs — 누구나) — t = 쓰러진 뒤 흐른 시간, len = 전체
     Faint { t: f64, len: f64 },
     /// 👻 디멘터 곁에서 시무룩 (brain_dementor.rs — 누구나) — remaining = 남은 시간
@@ -974,6 +986,10 @@ pub struct PetConfig {
     pub dragon: bool,
     /// 😜 말썽이 — 💣 만화 폭탄·👊 콕 찌르고 도망 (pet.json `prankster` + RASCAL_ANIMS, brain_rascal.rs)
     pub prankster: bool,
+    /// ❄️ 얼음공주 — 🌨️ 눈꽃 회오리·🧊 꽁꽁 (pet.json `frost_wand` + cast 그림, brain_iceprincess.rs)
+    pub frost_wand: bool,
+    /// 🌹 빨간머리공주 — 🏃🤗 달려가 안기 (pet.json `hugger` + hug 그림, brain_redprincess.rs)
+    pub hugger: bool,
     /// 🌱 지금 연령대 (from_manifest가 받은 단계 이름 — 손님도 Visit에 실려 온 단계). 연령대 특기·종별 특기의 세기 (brain_stage.rs)
     pub stage: crate::care::Stage,
 }
@@ -1028,6 +1044,8 @@ impl PetConfig {
             patronus: m.patronus_animal(),
             gamekeeper: m.is_gamekeeper(),
             prankster: m.is_prankster(),
+            frost_wand: m.is_frost_wand(),
+            hugger: m.is_hugger(),
             portkey: m.uses_portkeys(),
             dragon: m.rides_broom() && m.dragon_mount(),
             // 모르는 이름이면 청소년 (예전 그대로의 세기)
@@ -1265,6 +1283,10 @@ pub struct Pet {
     hagrid: hagrid_moves::HagridMood,
     /// 😜 말썽이의 폭탄·찌르기 · 💫💢 당한 펫의 어질어질·째려보기는 누구나 (brain_rascal.rs)
     rascal: rascal_moves::RascalMood,
+    /// ❄️ 얼음공주의 지팡이·눈꽃 · 🧊 꽁꽁은 누구나 (brain_iceprincess.rs)
+    ice: ice_moves::IceMood,
+    /// 🌹 빨간머리공주의 포옹 · 💗 안김은 누구나 (brain_redprincess.rs)
+    cuddle: redprincess_moves::CuddleMood,
     /// 🐍 볼드모트 나기니·hehehe의 기억 · 💫 기절은 누구나 (brain_dark.rs)
     dark: dark_moves::DarkMood,
     /// 👻 디멘터 서리·도망의 기억 · 곁에서 시무룩·배고픔은 누구나 (brain_dementor.rs)
@@ -1392,6 +1414,8 @@ impl Pet {
             study: study_moves::StudyMood::new(seed),
             hagrid: hagrid_moves::HagridMood::new(seed),
             rascal: rascal_moves::RascalMood::new(seed),
+            ice: ice_moves::IceMood::new(seed),
+            cuddle: redprincess_moves::CuddleMood::new(seed),
             dark: dark_moves::DarkMood::new(seed),
             dementor: dementor_moves::DementorMood::new(seed),
             portkey: portkey_moves::PortkeyMood::new(seed),
@@ -1445,6 +1469,8 @@ impl Pet {
         self.duel_tick(dt);
         // 💣 말썽이의 폭탄이 날고 타다 펑 (brain_rascal.rs)
         self.rascal_tick(dt);
+        // 🌨️ 얼음공주의 눈꽃 회오리가 돌다 사라짐 (brain_iceprincess.rs)
+        self.ice_tick(dt);
         self.drop_flying_state();
         self.drop_walking_moves();
         self.after_meal();
@@ -1524,6 +1550,11 @@ impl Pet {
             self.on_started();
             return;
         }
+        // 🧊 얼음 상자 속 꽁꽁 (brain_iceprincess.rs) · 💗 공주에게 안김 (brain_redprincess.rs) — 누구나
+        if self.update_frozen(dt, world) || self.update_hugged(dt, world) {
+            self.on_started();
+            return;
+        }
         if self.update_faint(dt, world) || self.update_drained(dt, world) || self.update_soul_drain(dt, world) || self.update_gloom(dt, world) || self.update_tucked(dt) {
             self.on_started();
             return;
@@ -1538,6 +1569,8 @@ impl Pet {
         if self.update_broom(dt, world) || self.update_duel(dt, world) || self.update_spell(dt, world) || self.update_dark(dt, world) || self.update_study(dt, world)
             || self.update_hagrid(dt, world)
             || self.update_rascal(dt, world)
+            || self.update_frost(dt, world)
+            || self.update_hug(dt, world)
             || self.update_portkey(dt, world)
         {
             self.on_started();
@@ -1721,6 +1754,10 @@ impl Pet {
             State::Hagrid { act, t } => self.hagrid_anim(act, t),
             State::Rascal { act, .. } => self.rascal_anim(act),
             State::Peeved { chase, .. } => self.peeved_anim(chase),
+            State::Frost { .. } => Anim::Cast,
+            State::Frozen { .. } => Anim::Idle,
+            State::Cuddle { hugging, .. } => self.cuddle_anim(hugging),
+            State::Hugged { .. } => Anim::Heart,
             State::Float { .. } => Anim::Dragged,
             State::Duel { .. } => self.duel_anim(),
             State::Faint { t, .. } if t < crate::wizard::FAINT_DROP_SECS => Anim::Land,
@@ -3521,6 +3558,10 @@ impl Pet {
             | State::Hagrid { .. }
             | State::Rascal { .. }
             | State::Peeved { .. }
+            | State::Frost { .. }
+            | State::Frozen { .. }
+            | State::Cuddle { .. }
+            | State::Hugged { .. }
             | State::Float { .. }
             | State::Duel { .. }
             | State::Faint { .. }
@@ -4445,6 +4486,16 @@ pub mod rascal_moves;
 #[cfg(test)]
 #[path = "brain_rascal_tests.rs"]
 mod rascal_tests;
+#[path = "brain_iceprincess.rs"]
+pub mod ice_moves;
+#[cfg(test)]
+#[path = "brain_iceprincess_tests.rs"]
+mod iceprincess_tests;
+#[path = "brain_redprincess.rs"]
+pub mod redprincess_moves;
+#[cfg(test)]
+#[path = "brain_redprincess_tests.rs"]
+mod redprincess_tests;
 #[path = "brain_rascal_pranks.rs"]
 pub mod rascal_pranks;
 #[cfg(test)]
