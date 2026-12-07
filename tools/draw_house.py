@@ -1,8 +1,8 @@
 """카와이 펫 집 — draw_pets.py 엔진(슈퍼샘플 마스크·melt·외곽선·paint)으로 그린 128px 집, 단계마다 하나씩
 + 호박의 귀신의 집 + 루돌프·산타의 크리스마스 벽돌집 + 해리·헤르미온느·해그리드의 호그와트 성 + 볼드모트의 쓰러져 가는 나무집
-+ 무쇠인간의 충전 스테이션 + 디멘터의 돌 동굴 + 박쥐인간의 검은 모던 하우스 + 펭귄의 이글루 (pet.json "house").
++ 무쇠인간의 충전 스테이션 + 디멘터의 돌 동굴 + 박쥐인간의 검은 모던 하우스 + 펭귄의 이글루 + 흐물이의 네온 집 (pet.json "house").
 
-    python tools/draw_house.py  → ui/house/{house,haunted,xmas,castle,shack,charger,cave,modern,igloo}_<stage>{.png,_front.png,.json} + ui/house/xmas_smoke.png
+    python tools/draw_house.py  → ui/house/{house,haunted,xmas,castle,shack,charger,cave,modern,igloo,neon}_<stage>{.png,_front.png,.json} + ui/house/xmas_smoke.png
                                   + ui/house/{house.png, house_front.png, house.json} (teenager 집 별칭)
                                   + tools/preview/house.png (teenager 집), tools/preview/houses.png (모든 단계 × 집)
                                   + tools/preview/haunted.png (모든 단계 × 귀신의 집 + 호박)
@@ -10,9 +10,9 @@
                                   + tools/preview/castle_house.png (모든 단계 × 호그와트 성 + 해리·헤르미온느·해그리드)
                                   + tools/preview/shack_house.png (모든 단계 × 나무집 + 볼드모트·디멘터)
                                   + tools/preview/{charger,cave,modern}_house.png (모든 단계 × 충전 스테이션 + 무쇠인간 / 동굴 + 디멘터 / 모던 하우스 + 박쥐인간)
-                                  + tools/preview/igloo_house.png (모든 단계 × 이글루 + 펭귄)
+                                  + tools/preview/igloo_house.png (모든 단계 × 이글루 + 펭귄), tools/preview/neon_house.png (네온 집 + 흐물이)
     python tools/draw_house.py xmas → 크리스마스 벽돌집만 · castle (또는 shack) → 호그와트 성·나무집만
-                                  · charger (또는 cave, modern) → 충전 스테이션·동굴·모던 하우스만 · igloo → 이글루만
+                                  · charger (또는 cave, modern) → 충전 스테이션·동굴·모던 하우스만 · igloo → 이글루만 · neon → 네온 집만
 
 앱의 겹치기 순서: <art>.png → 문 사각형(<art>.json "door")으로 잘라낸 펫 → <art>_front.png
 <art>_front.png는 펫 앞에 와야 하는 부분(문틀·아치 위 벽 모서리·문턱)만 담고, 문 안쪽은 투명하다.
@@ -45,6 +45,7 @@ PREVIEW_SHACK = ROOT / "tools" / "preview" / "shack_house.png"
 PREVIEW_CHARGER = ROOT / "tools" / "preview" / "charger_house.png"
 PREVIEW_CAVE = ROOT / "tools" / "preview" / "cave_house.png"
 PREVIEW_IGLOO = ROOT / "tools" / "preview" / "igloo_house.png"
+PREVIEW_NEON = ROOT / "tools" / "preview" / "neon_house.png"
 PREVIEW_MODERN = ROOT / "tools" / "preview" / "modern_house.png"
 
 # 단계별 하우스 창 배율 (src-tauri/src/house.rs house_scale, ui/house.js HOUSE_SCALE와 같다)
@@ -54,7 +55,7 @@ DOOR_PET = (52 - 2) / 0.7
 # 문간 펫 발 숨김: 문 바닥 아래로 SILL_HIDE + 스프라이트 × FEET_PAD (ui/house.js와 같다)
 SILL_HIDE = 6
 FEET_PAD = 0.1
-KINDS = ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo")
+KINDS = ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon")
 
 # ---- 색 ----
 WALL = (255, 238, 212)
@@ -1529,6 +1530,78 @@ def draw_igloo(stage):
     return img, opening, sill
 
 
+# =====================================================================
+# 💡 네온 집 — 흐물이의 집 (pet.json "house": "neon"). 어두운 남보라 간판 판(집 모양) 위에 야광봉 같은 네온 선으로 그린 집 —
+# 분홍 지붕 지그재그 + 하늘빛 벽 테 + 초록 아치 문 + 노란 창과 별 + 흐물이 몸처럼 휘는 물결 선. 선마다 은은한 빛 번짐 + 하얀 심.
+# =====================================================================
+G_BOARD = (30, 24, 52)
+G_BOARD_EDGE = (16, 12, 30)
+G_INSIDE = (124, 106, 176)  # 문 안은 밝은 보라 — 잉크색 선인 흐물이가 묻히지 않게
+G_INSIDE_FLOOR = (96, 80, 140)
+G_PINK = (255, 92, 200)
+G_CYAN = (80, 232, 255)
+G_YELLOW = (255, 238, 96)
+G_GREEN = (110, 255, 150)
+
+# 흐물이 몸 폭을 같은 방법으로 잰 값 — 단계별 0.35 / 0.45 / 0.46 / 0.53 / 0.66
+NEON_FILL = {"baby": 0.35, "kinder": 0.45, "child": 0.46, "teenager": 0.53, "adult": 0.66}
+NEON_DOOR_SIZE = {s: (round(w * NEON_FILL[s]), round(w * NEON_FILL[s] * 62 / 52)) for s, (w, _) in DOOR_SIZE.items()}
+NEON_K = {s: DOOR_SIZE[s][0] / 52 for s in STAGES}
+DOORS["neon"] = {s: _door(64 - 16 * NEON_K[s], *NEON_DOOR_SIZE[s]) for s in STAGES}
+
+
+def neon_tube(img, pts, color, w):
+    """야광 선 하나: 넓고 흐린 빛 번짐 → 색 선 → 가운데 하얀 심."""
+    paint(img, aa(shapes([L(pts, w * 2.6)])), mix(color, G_BOARD, 0.62))
+    paint(img, aa(shapes([L(pts, w)])), color)
+    paint(img, aa(shapes([L(pts, w * 0.36)])), mix(color, WHITE, 0.7))
+
+
+def wavy(x0, y0, x1, y1, waves, amp, n=40):
+    """두 점 사이를 흐물흐물 물결치는 점 목록 (흐물이 팔다리 같은 곡선)."""
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        pts.append((x, y + amp * math.sin(t * waves * 2 * math.pi)))
+    return pts
+
+
+def draw_neon(stage):
+    """네온 집 한 단계 → (캔버스, 문 안쪽, 문턱)."""
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = DOORS["neon"][stage]
+    k = NEON_K[stage]
+
+    def at(x, y):
+        return (64 + (x - 64) * k, 122 + (y - 122) * k)
+
+    wx0, wx1, eave, apex = 22, 106, 70, 30
+    w = 2.6 * k
+    with view(scale=1.0, lift=0):
+        board = [T(at(wx0, 122), at(wx0, eave), at(12, eave), at(64, apex - 4), at(116, eave), at(wx1, eave), at(wx1, 122))]
+        blob(img, board, G_BOARD, r=1.2, line=1.0, line_color=G_BOARD_EDGE)
+        # 지붕: 분홍 지그재그 (꼭대기 노란 별)
+        roof = [at(16, eave + 1), at(64, apex), at(112, eave + 1)]
+        neon_tube(img, roof, G_PINK, w)
+        zig = [at(30 + i * 8, eave - 8 - (6 if i % 2 else 0) - max(0, 4 - abs(i - 4)) * 4.2) for i in range(9)]
+        neon_tube(img, zig, G_PINK, w * 0.7)
+        sx, sy = at(64, apex - 9)
+        star = [(sx + (6.5 if i % 2 == 0 else 2.6) * k * math.sin(i * math.pi / 5), sy - (6.5 if i % 2 == 0 else 2.6) * k * math.cos(i * math.pi / 5)) for i in range(11)]
+        neon_tube(img, star, G_YELLOW, w * 0.9)
+        # 벽: 하늘빛 테 (아래는 열림) + 처마 밑 흐물흐물 물결 선
+        neon_tube(img, [at(wx0 + 4, 119), at(wx0 + 4, eave + 4), at(wx1 - 4, eave + 4), at(wx1 - 4, 119)], G_CYAN, w)
+        neon_tube(img, [at(*p) for p in wavy(wx0 + 10, eave + 12, wx1 - 10, eave + 12, 3, 2.6)], G_CYAN, w * 0.6)
+        # 창: 노란 네모 + 십자 창살
+        cx0, cy0, cx1, cy1 = 76, 88, 98, 108
+        neon_tube(img, [at(cx0, cy0), at(cx1, cy0), at(cx1, cy1), at(cx0, cy1), at(cx0, cy0)], G_YELLOW, w * 1.05)
+        neon_tube(img, [at((cx0 + cx1) / 2, cy0), at((cx0 + cx1) / 2, cy1)], G_YELLOW, w * 0.5)
+        neon_tube(img, [at(cx0, (cy0 + cy1) / 2), at(cx1, (cy0 + cy1) / 2)], G_YELLOW, w * 0.5)
+        opening = doorway(img, d, frame=G_GREEN, frame_light=mix(G_GREEN, WHITE, 0.6), inside=G_INSIDE, floor=G_INSIDE_FLOOR, frame_pad=3.2)
+        sill = door_sill(img, d, color=mix(G_GREEN, WHITE, 0.3))
+    return img, opening, sill
+
+
 HOUSE_DRAW = {"baby": draw_house_baby, "kinder": draw_house_kinder, "child": draw_house_child,
               "teenager": draw_house_teenager, "adult": draw_house_adult}
 
@@ -1551,6 +1624,8 @@ def draw(kind="house", stage="teenager"):
         return draw_modern(stage)
     if kind == "igloo":
         return draw_igloo(stage)
+    if kind == "neon":
+        return draw_neon(stage)
     return HOUSE_DRAW[stage]()
 
 
@@ -1735,6 +1810,11 @@ def preview_igloo(arts, path=PREVIEW_IGLOO):
     _house_rows_preview(arts, [("igloo", "penguin")], path)
 
 
+def preview_neon(arts, path=PREVIEW_NEON):
+    """네온 집 + 흐물이."""
+    _house_rows_preview(arts, [("neon", "heumul")], path)
+
+
 def main():
     if sys.argv[1:] in (["castle"], ["shack"]):  # 호그와트 성·나무집만 다시 그린다
         arts = build(kinds=("castle", "shack"))
@@ -1752,6 +1832,10 @@ def main():
     if sys.argv[1:] == ["igloo"]:  # 이글루만 다시 그린다
         preview_igloo(build(kinds=("igloo",)))
         print("ok: igloo houses")
+        return
+    if sys.argv[1:] == ["neon"]:  # 네온 집만 다시 그린다
+        preview_neon(build(kinds=("neon",)))
+        print("ok: neon houses")
         return
     if sys.argv[1:] == ["xmas"]:  # 크리스마스 벽돌집만 다시 그린다
         preview_xmas(build(kinds=("xmas",)))
@@ -1772,7 +1856,8 @@ def main():
     preview_cave(arts)
     preview_modern(arts)
     preview_igloo(arts)
-    print("ok: houses + haunted houses + xmas houses + castles + shacks + chargers + caves + modern houses + igloos")
+    preview_neon(arts)
+    print("ok: houses + haunted houses + xmas houses + castles + shacks + chargers + caves + modern houses + igloos + neon houses")
 
 
 if __name__ == "__main__":

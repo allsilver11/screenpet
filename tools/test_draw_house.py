@@ -79,7 +79,7 @@ def test_front_layer_transparent_inside_door(built):
 
 
 # ---- 단계별 집 + 귀신의 집 + 크리스마스 집 ----
-ARTS = [(kind, stage) for kind in ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo") for stage in STAGES]
+ARTS = [(kind, stage) for kind in ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon") for stage in STAGES]
 
 
 def _door(out, kind, stage):
@@ -136,7 +136,7 @@ def test_pet_fills_door_like_teenager(built, kind, stage):
     # 귀신의 집 문은 호박·유령(v0.7.0에 빠짐) 몸 폭(평균)에 맞춘다
     body = {"haunted": draw_house.HAUNTED_FILL, "xmas": draw_house.XMAS_FILL, "castle": draw_house.CASTLE_FILL,
             "shack": draw_house.SHACK_FILL, "charger": draw_house.CHARGER_FILL, "cave": draw_house.CAVE_FILL,
-            "modern": draw_house.MODERN_FILL, "igloo": draw_house.IGLOO_FILL}.get(kind, {}).get(stage, 1.0)
+            "modern": draw_house.MODERN_FILL, "igloo": draw_house.IGLOO_FILL, "neon": draw_house.NEON_FILL}.get(kind, {}).get(stage, 1.0)
     fill = draw_house.door_pet_size(stage) * body / door["w"]
     assert abs(fill / teen_fill - 1) < 0.04, (kind, stage, fill, teen_fill)
     assert abs(door["h"] / door["w"] - teen["h"] / teen["w"]) < 0.06
@@ -171,7 +171,7 @@ def _design_cat_fill(built, stage):
 
 
 def test_kinds_include_haunted():
-    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
+    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
     assert set(draw_house.DOORS) == set(draw_house.KINDS)
 
 
@@ -310,7 +310,7 @@ def test_shack_is_crooked_grey_brown_wood_with_a_broken_window(built):
 
 
 def test_wizard_houses_have_no_smoke_point(built):
-    for kind in ("castle", "shack", "charger", "cave", "modern", "igloo"):
+    for kind in ("castle", "shack", "charger", "cave", "modern", "igloo", "neon"):
         assert "smoke" not in json.loads((built / f"{kind}_teenager.json").read_text())
 
 
@@ -413,3 +413,27 @@ def test_igloo_is_a_white_ice_block_dome(built):
         assert ice > 0.4 * len(px) and seam > 20, (stage, ice, seam, len(px))
         x0, y0, x1, y1 = art.getbbox()
         assert (x1 - x0) > 1.3 * (y1 - y0), (stage, art.getbbox())
+
+
+# ---- 💡 네온 집 (흐물이) ----
+@pytest.mark.parametrize("stage", STAGES)
+def test_neon_door_fits_heumul(built, stage):
+    """네온 집 문은 흐물이 몸 폭에 맞춘다 — 고양이가 보통 집 문을 채우듯 (±15 %)."""
+    door = _door(built, "neon", stage)
+    fill = draw_house.door_pet_size(stage) * _body_width("heumul", stage) / door["w"]
+    cat_fill = _design_cat_fill(built, stage)
+    assert abs(fill / cat_fill - 1) < 0.15, (stage, fill, cat_fill)
+
+
+def test_neon_house_is_glowing_tubes_on_a_dark_board(built):
+    """네온 집: 어두운 간판 판이 넓고, 그 위에 분홍·하늘·노랑·초록 야광 선이 빛난다 (선이 주인공)."""
+    for stage in STAGES:
+        art = Image.open(built / f"neon_{stage}.png").convert("RGBA")
+        px = [p for p in _rgba(art) if p[3] == 255]
+        board = sum(1 for r, g, b, _ in px if r + g + b < 180)
+        pink = sum(1 for r, g, b, _ in px if r > 230 and b > 150 and g < 150)
+        cyan = sum(1 for r, g, b, _ in px if b > 230 and g > 200 and r < 140)
+        yellow = sum(1 for r, g, b, _ in px if r > 230 and g > 220 and b < 140)
+        green = sum(1 for r, g, b, _ in px if g > 230 and r < 170 and b < 190)
+        assert board > 0.3 * len(px), (stage, board, len(px))
+        assert min(pink, cyan, yellow, green) > 8, (stage, pink, cyan, yellow, green)

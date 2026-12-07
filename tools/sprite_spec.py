@@ -279,9 +279,9 @@ LOCOMOTION = {"dementor": "fly"}
 # 사는 집 그림 (pet.json house) — 보통 집은 적지 않는다. 앱 ui/house/<house>_<stage>.png
 HOUSE = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "xmas", "rascal": "xmas",
          # 🏰 호그와트 성 (해리·헤르미온느·해그리드) · 🏚️ 쓰러져 가는 나무집 (볼드모트) · 🪨 돌 동굴 (디멘터)
-         # ⚡ 충전 스테이션 (무쇠인간) · 🖤 검은 모던 하우스 (박쥐인간) · 🧊 이글루 (펭귄)
+         # ⚡ 충전 스테이션 (무쇠인간) · 🖤 검은 모던 하우스 (박쥐인간) · 🧊 이글루 (펭귄) · 💡 네온 집 (흐물이)
          "harry": "castle", "hermione": "castle", "hagrid": "castle", "voldemort": "shack", "dementor": "cave",
-         "musoe": "charger", "bat": "modern", "penguin": "igloo"}
+         "musoe": "charger", "bat": "modern", "penguin": "igloo", "heumul": "neon"}
 
 # 걷기·달리기 토막 중 깡총거리는 몫 (pet.json hop_share) — 걷는 동물 중 토끼 절반, 호박은 늘 통통 (폴짝 동물은 locomotion hop이라 늘 폴짝)
 HOP_SHARE = {"rabbit": 0.5, "squirrel": 0.35, "pumpkin": 1.0, "rudolph": 0.3, "snowman": 0.5, "heumul": 0.5}
