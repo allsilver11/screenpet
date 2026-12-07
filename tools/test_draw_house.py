@@ -79,7 +79,7 @@ def test_front_layer_transparent_inside_door(built):
 
 
 # ---- 단계별 집 + 귀신의 집 + 크리스마스 집 ----
-ARTS = [(kind, stage) for kind in ("house", "haunted", "xmas", "castle", "shack") for stage in STAGES]
+ARTS = [(kind, stage) for kind in ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern") for stage in STAGES]
 
 
 def _door(out, kind, stage):
@@ -135,7 +135,8 @@ def test_pet_fills_door_like_teenager(built, kind, stage):
     door = _door(built, kind, stage)
     # 귀신의 집 문은 호박·유령(v0.7.0에 빠짐) 몸 폭(평균)에 맞춘다
     body = {"haunted": draw_house.HAUNTED_FILL, "xmas": draw_house.XMAS_FILL, "castle": draw_house.CASTLE_FILL,
-            "shack": draw_house.SHACK_FILL}.get(kind, {}).get(stage, 1.0)
+            "shack": draw_house.SHACK_FILL, "charger": draw_house.CHARGER_FILL, "cave": draw_house.CAVE_FILL,
+            "modern": draw_house.MODERN_FILL}.get(kind, {}).get(stage, 1.0)
     fill = draw_house.door_pet_size(stage) * body / door["w"]
     assert abs(fill / teen_fill - 1) < 0.04, (kind, stage, fill, teen_fill)
     assert abs(door["h"] / door["w"] - teen["h"] / teen["w"]) < 0.06
@@ -170,7 +171,7 @@ def _design_cat_fill(built, stage):
 
 
 def test_kinds_include_haunted():
-    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
+    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
     assert set(draw_house.DOORS) == set(draw_house.KINDS)
 
 
@@ -309,5 +310,71 @@ def test_shack_is_crooked_grey_brown_wood_with_a_broken_window(built):
 
 
 def test_wizard_houses_have_no_smoke_point(built):
-    for kind in ("castle", "shack"):
+    for kind in ("castle", "shack", "charger", "cave", "modern"):
         assert "smoke" not in json.loads((built / f"{kind}_teenager.json").read_text())
+
+
+# ---- ⚡ 충전 스테이션 (무쇠인간) · 🪨 돌 동굴 (디멘터) ----
+@pytest.mark.parametrize("stage", STAGES)
+def test_charger_door_fits_musoe(built, stage):
+    """충전 스테이션 문은 무쇠인간 몸 폭에 맞춘다 — 고양이가 보통 집 문을 채우듯 (±15 %)."""
+    door = _door(built, "charger", stage)
+    fill = draw_house.door_pet_size(stage) * _body_width("musoe", stage) / door["w"]
+    cat_fill = _design_cat_fill(built, stage)
+    assert abs(fill / cat_fill - 1) < 0.15, (stage, fill, cat_fill)
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_cave_door_fits_the_dementor(built, stage):
+    """동굴 입구는 디멘터 몸 폭에 맞춘다 — 고양이가 보통 집 문을 채우듯 (±15 %)."""
+    door = _door(built, "cave", stage)
+    fill = draw_house.door_pet_size(stage) * _body_width("dementor", stage) / door["w"]
+    cat_fill = _design_cat_fill(built, stage)
+    assert abs(fill / cat_fill - 1) < 0.15, (stage, fill, cat_fill)
+
+
+def test_charger_is_metallic_with_a_bright_glow_and_lightning(built):
+    """충전 스테이션: 은회색 금속 몸통이 많고, 밝은 하늘빛 불빛(문 테두리)과 번개 노랑(⚡ 문장), 초록 배터리 칸이 있다."""
+    for stage in STAGES:
+        art = Image.open(built / f"charger_{stage}.png").convert("RGBA")
+        px = [p for p in _rgba(art) if p[3] == 255]
+        metal = sum(1 for r, g, b, _ in px if 150 < r < 235 and abs(r - g) < 18 and b >= g - 4 and b - r < 40)
+        glow = sum(1 for r, g, b, _ in px if b > 230 and g > 200 and r < 200)
+        bolt = sum(1 for r, g, b, _ in px if r > 235 and g > 190 and b < 110)
+        green = sum(1 for r, g, b, _ in px if g > 180 and g > r + 50 and g > b + 40)
+        assert metal > 0.3 * len(px) and glow > 15 and bolt > 10 and green > 6, (stage, metal, glow, bolt, green, len(px))
+
+
+def test_cave_is_grey_stone_with_a_dark_mouth(built):
+    """동굴: 회색 둥근 바위가 많고 (무채색), 입구 안은 어둡고 (안쪽 깊은 곳만 은은한 찬빛), 이끼 초록이 조금 있다."""
+    for stage in STAGES:
+        art = Image.open(built / f"cave_{stage}.png").convert("RGBA")
+        px = [p for p in _rgba(art) if p[3] == 255]
+        stone = sum(1 for r, g, b, _ in px if 110 < r < 210 and max(r, g, b) - min(r, g, b) < 24)
+        moss = sum(1 for r, g, b, _ in px if g > r + 15 and g > b + 15)
+        assert stone > 0.4 * len(px) and moss > 10, (stage, stone, moss, len(px))
+        d = _door(built, "cave", stage)
+        mouth = [art.getpixel((x, y)) for x in range(d["x"] + 6, d["x"] + d["w"] - 6) for y in range(d["y"] + 8, d["y"] + d["h"] - 12)]
+        dark = sum(1 for r, g, b, a in mouth if a == 255 and r + g + b < 300)
+        assert dark > 0.7 * len(mouth), (stage, dark, len(mouth))  # 종유석·물방울 몫만 빼고
+
+
+# ---- 🖤 검은 모던 하우스 (박쥐인간) ----
+@pytest.mark.parametrize("stage", STAGES)
+def test_modern_door_fits_the_bat(built, stage):
+    """모던 하우스 문은 박쥐인간 몸 폭에 맞춘다 — 고양이가 보통 집 문을 채우듯 (±15 %)."""
+    door = _door(built, "modern", stage)
+    fill = draw_house.door_pet_size(stage) * _body_width("bat", stage) / door["w"]
+    cat_fill = _design_cat_fill(built, stage)
+    assert abs(fill / cat_fill - 1) < 0.15, (stage, fill, cat_fill)
+
+
+def test_modern_house_is_black_with_bright_glass(built):
+    """모던 하우스: 무광 검정·숯빛 벽이 대부분이고, 통유리 창이 밝게 빛나며 (호박빛), 가는 은빛 테가 있다."""
+    for stage in STAGES:
+        art = Image.open(built / f"modern_{stage}.png").convert("RGBA")
+        px = [p for p in _rgba(art) if p[3] == 255]
+        dark = sum(1 for r, g, b, _ in px if max(r, g, b) < 90)
+        glow = sum(1 for r, g, b, _ in px if r > 235 and 170 < g < 240 and b < 170)
+        trim = sum(1 for r, g, b, _ in px if min(r, g, b) > 170 and max(r, g, b) - min(r, g, b) < 30)
+        assert dark > 0.45 * len(px) and glow > 0.08 * len(px) and trim > 20, (stage, dark, glow, trim, len(px))

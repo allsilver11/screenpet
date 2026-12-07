@@ -109,8 +109,14 @@ pub enum HouseKind {
     Xmas,
     /// 🏰 해리·헤르미온느·해그리드의 호그와트 성 (ui/house/castle_<stage> — 뾰족 지붕 첨탑 여럿, 불 켜진 작은 창)
     Castle,
-    /// 🏚️ 볼드모트·디멘터의 쓰러져 가는 나무집 (ui/house/shack_<stage> — 기울어진 판자, 깨진 창, 내려앉은 지붕)
+    /// 🏚️ 볼드모트의 쓰러져 가는 나무집 (ui/house/shack_<stage> — 기울어진 판자, 깨진 창, 내려앉은 지붕)
     Shack,
+    /// ⚡ 무쇠인간의 충전 스테이션 (ui/house/charger_<stage> — 둥근 금속 포드, 빛나는 문, 번개 문장, 배터리 눈금)
+    Charger,
+    /// 🪨 디멘터의 돌 동굴 (ui/house/cave_<stage> — 둥근 회색 바위 아치, 캄캄한 입구, 이끼·종유석)
+    Cave,
+    /// 🖤 박쥐인간의 검은 모던 하우스 (ui/house/modern_<stage> — 캔틸레버 큐브, 통유리, 은빛 테)
+    Modern,
 }
 
 /// 그림 시트의 동작 하나
@@ -1165,20 +1171,25 @@ mod tests {
         assert_eq!(parse_manifest(&with("haunted")).unwrap().house_kind(), HouseKind::Haunted);
         assert_eq!(parse_manifest(&with("house")).unwrap().house_kind(), HouseKind::House);
         assert!(parse_manifest(&with("palace")).is_err());
-        // 루돌프·산타의 크리스마스 벽돌집 · 해리·헤르미온느·해그리드의 호그와트 성 · 볼드모트·디멘터의 쓰러져 가는 나무집
+        // 루돌프·산타의 크리스마스 벽돌집 · 해리·헤르미온느·해그리드의 호그와트 성 · 볼드모트의 쓰러져 가는 나무집
         assert_eq!(parse_manifest(&with("xmas")).unwrap().house_kind(), HouseKind::Xmas);
         assert_eq!(parse_manifest(&with("castle")).unwrap().house_kind(), HouseKind::Castle);
         assert_eq!(parse_manifest(&with("shack")).unwrap().house_kind(), HouseKind::Shack);
+        // 무쇠인간의 충전 스테이션 · 디멘터의 돌 동굴 · 박쥐인간의 검은 모던 하우스
+        assert_eq!(parse_manifest(&with("charger")).unwrap().house_kind(), HouseKind::Charger);
+        assert_eq!(parse_manifest(&with("cave")).unwrap().house_kind(), HouseKind::Cave);
+        assert_eq!(parse_manifest(&with("modern")).unwrap().house_kind(), HouseKind::Modern);
     }
 
-    /// 번들 pet.json: 호박은 귀신의 집, 루돌프·산타는 크리스마스 벽돌집, 해리·헤르미온느·해그리드는 호그와트 성, 볼드모트·디멘터는 나무집, 나머지는 보통 집
+    /// 번들 pet.json: 호박은 귀신의 집, 루돌프·산타는 크리스마스 벽돌집, 해리·헤르미온느·해그리드는 호그와트 성, 볼드모트는 나무집, 디멘터는 동굴, 무쇠인간은 충전 스테이션, 박쥐인간은 모던 하우스, 나머지는 보통 집
     #[test]
     fn bundled_pets_pick_their_house() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/pets");
         for (id, kind) in [("pumpkin", HouseKind::Haunted), ("cat", HouseKind::House),
                            ("rudolph", HouseKind::Xmas), ("santa", HouseKind::Xmas), ("snowman", HouseKind::Xmas),
                            ("harry", HouseKind::Castle), ("hermione", HouseKind::Castle), ("hagrid", HouseKind::Castle),
-                           ("voldemort", HouseKind::Shack), ("dementor", HouseKind::Shack)] {
+                           ("voldemort", HouseKind::Shack), ("dementor", HouseKind::Cave),
+                           ("musoe", HouseKind::Charger), ("bat", HouseKind::Modern)] {
             let json = std::fs::read_to_string(dir.join(id).join("pet.json")).unwrap_or_else(|e| panic!("{id}: {e}"));
             assert_eq!(parse_manifest(&json).unwrap().house_kind(), kind, "{id}");
         }

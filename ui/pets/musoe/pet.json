@@ -311,6 +311,7 @@
     "adult": 0.85
   },
   "personality": "playful",
+  "house": "charger",
   "juggler": true,
   "pranks": [
     "hoist",

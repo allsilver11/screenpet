@@ -1,14 +1,17 @@
 """카와이 펫 집 — draw_pets.py 엔진(슈퍼샘플 마스크·melt·외곽선·paint)으로 그린 128px 집, 단계마다 하나씩
-+ 호박의 귀신의 집 + 루돌프·산타의 크리스마스 벽돌집 + 해리·헤르미온느·해그리드의 호그와트 성 + 볼드모트·디멘터의 쓰러져 가는 나무집 (pet.json "house").
++ 호박의 귀신의 집 + 루돌프·산타의 크리스마스 벽돌집 + 해리·헤르미온느·해그리드의 호그와트 성 + 볼드모트의 쓰러져 가는 나무집
++ 무쇠인간의 충전 스테이션 + 디멘터의 돌 동굴 + 박쥐인간의 검은 모던 하우스 (pet.json "house").
 
-    python tools/draw_house.py  → ui/house/{house,haunted,xmas,castle,shack}_<stage>{.png,_front.png,.json} + ui/house/xmas_smoke.png
+    python tools/draw_house.py  → ui/house/{house,haunted,xmas,castle,shack,charger,cave,modern}_<stage>{.png,_front.png,.json} + ui/house/xmas_smoke.png
                                   + ui/house/{house.png, house_front.png, house.json} (teenager 집 별칭)
                                   + tools/preview/house.png (teenager 집), tools/preview/houses.png (모든 단계 × 집)
                                   + tools/preview/haunted.png (모든 단계 × 귀신의 집 + 호박)
                                   + tools/preview/xmas_house.png (모든 단계 × 크리스마스 벽돌집 + 루돌프·산타)
                                   + tools/preview/castle_house.png (모든 단계 × 호그와트 성 + 해리·헤르미온느·해그리드)
                                   + tools/preview/shack_house.png (모든 단계 × 나무집 + 볼드모트·디멘터)
+                                  + tools/preview/{charger,cave,modern}_house.png (모든 단계 × 충전 스테이션 + 무쇠인간 / 동굴 + 디멘터 / 모던 하우스 + 박쥐인간)
     python tools/draw_house.py xmas → 크리스마스 벽돌집만 · castle (또는 shack) → 호그와트 성·나무집만
+                                  · charger (또는 cave, modern) → 충전 스테이션·동굴·모던 하우스만
 
 앱의 겹치기 순서: <art>.png → 문 사각형(<art>.json "door")으로 잘라낸 펫 → <art>_front.png
 <art>_front.png는 펫 앞에 와야 하는 부분(문틀·아치 위 벽 모서리·문턱)만 담고, 문 안쪽은 투명하다.
@@ -38,6 +41,9 @@ PREVIEW_HAUNTED = ROOT / "tools" / "preview" / "haunted.png"
 PREVIEW_XMAS = ROOT / "tools" / "preview" / "xmas_house.png"
 PREVIEW_CASTLE = ROOT / "tools" / "preview" / "castle_house.png"
 PREVIEW_SHACK = ROOT / "tools" / "preview" / "shack_house.png"
+PREVIEW_CHARGER = ROOT / "tools" / "preview" / "charger_house.png"
+PREVIEW_CAVE = ROOT / "tools" / "preview" / "cave_house.png"
+PREVIEW_MODERN = ROOT / "tools" / "preview" / "modern_house.png"
 
 # 단계별 하우스 창 배율 (src-tauri/src/house.rs house_scale, ui/house.js HOUSE_SCALE와 같다)
 HOUSE_SCALE = {"baby": 0.55, "kinder": 0.68, "child": 0.82, "teenager": 1.0, "adult": 1.12}
@@ -46,7 +52,7 @@ DOOR_PET = (52 - 2) / 0.7
 # 문간 펫 발 숨김: 문 바닥 아래로 SILL_HIDE + 스프라이트 × FEET_PAD (ui/house.js와 같다)
 SILL_HIDE = 6
 FEET_PAD = 0.1
-KINDS = ("house", "haunted", "xmas", "castle", "shack")
+KINDS = ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern")
 
 # ---- 색 ----
 WALL = (255, 238, 212)
@@ -552,8 +558,8 @@ def jack_o_lantern(img, cx, base, r):
     paint(img, aa(shapes([T((cx - 1.2 * s, my - 1.6 * s), (cx + 1.2 * s, my - 1.6 * s), (cx, my + 0.4 * s))])), PUMPKIN)  # 이빨
 
 
-def bat(img, cx, cy, s=1.0):
-    """파닥이는 아기 박쥐 (동그란 몸 + 물결 날개 + 하얀 눈)."""
+def bat(img, cx, cy, s=1.0, color=BAT, line_color=LINE):
+    """파닥이는 아기 박쥐 (동그란 몸 + 물결 날개 + 하얀 눈). color·line_color: 몸빛·외곽선 (모던 하우스 풍향계는 검정)."""
     wings = []
     for d in (-1, 1):
         wings.append(T((cx, cy - 1 * s), (cx + d * 5 * s, cy - 5 * s), (cx + d * 12 * s, cy - 7 * s),
@@ -561,7 +567,7 @@ def bat(img, cx, cy, s=1.0):
                        (cx + d * 5 * s, cy + 2.5 * s), (cx, cy + 1.5 * s)))
     body = [C(cx, cy, 3.4 * s), T((cx - 3 * s, cy - 1.5 * s), (cx - 2.4 * s, cy - 5.6 * s), (cx - 0.6 * s, cy - 2.6 * s)),
             T((cx + 3 * s, cy - 1.5 * s), (cx + 2.4 * s, cy - 5.6 * s), (cx + 0.6 * s, cy - 2.6 * s))]
-    blob(img, wings + body, BAT, r=0, line=0.7)
+    blob(img, wings + body, color, r=0, line=0.7, line_color=line_color)
     paint(img, aa(shapes([C(cx - 1.3 * s, cy - 0.4 * s, 0.85 * s), C(cx + 1.3 * s, cy - 0.4 * s, 0.85 * s)])), WHITE)
 
 
@@ -1004,7 +1010,7 @@ def draw_castle(stage):
 
 
 # =====================================================================
-# 🏚️ 쓰러져 가는 나무집 — 볼드모트·디멘터의 집 (pet.json "house": "shack"). 회갈색 판자가 기울어진 오두막 (빠진 판자 틈·삐딱하게
+# 🏚️ 쓰러져 가는 나무집 — 볼드모트의 집 (pet.json "house": "shack", 디멘터는 동굴로 이사). 회갈색 판자가 기울어진 오두막 (빠진 판자 틈·삐딱하게
 # 덧댄 판자·못) + 가운데가 푹 내려앉은 지붕 (덧댄 조각) + 유리가 깨진 창 (뾰족한 구멍·금·판자 하나) + 기운 연통 + 마른 풀·거미줄.
 # 무섭지 않게 동글동글, 창 안은 은은한 초록 불빛.
 # =====================================================================
@@ -1124,6 +1130,312 @@ def draw_shack(stage):
     return img, opening, sill
 
 
+# =====================================================================
+# ⚡ 충전 스테이션 — 무쇠인간의 집 (pet.json "house": "charger"). 은회색 둥근 금속 포드 (리벳 띠·환기구) + 하늘빛으로 빛나는 아치 문
+# + 문 위 동그란 판에 노란 번개 문장 + 오른쪽 배터리 눈금 (초록 칸) + 꼭대기 안테나 불빛 + 왼쪽으로 늘어진 전선·플러그 + 작은 불꽃.
+# =====================================================================
+M_METAL = (200, 206, 220)
+M_METAL_DARK = mix(M_METAL, LINE, 0.28)
+M_METAL_LIGHT = mix(M_METAL, WHITE, 0.55)
+M_GLOW = (140, 226, 255)
+M_GLOW_CORE = (222, 248, 255)
+M_INSIDE = (46, 56, 84)
+M_INSIDE_FLOOR = (70, 84, 116)
+M_PLATE = (74, 86, 120)
+M_BOLT = (255, 214, 64)
+M_BATT = (110, 214, 110)
+M_CABLE = (84, 88, 108)
+
+# 단계별 포드 — body: (x0, x1, 돔 꼭대기, 돔 높이)
+CHARGER_PLAN = {
+    "baby": dict(body=(28, 100, 54, 16)),
+    "kinder": dict(body=(24, 104, 48, 18)),
+    "child": dict(body=(20, 108, 44, 21)),
+    "teenager": dict(body=(18, 110, 40, 24)),
+    "adult": dict(body=(14, 114, 34, 26)),
+}
+# 무쇠인간 (몸 배율 0.85) 몸 폭을 같은 방법으로 잰 값 — 단계별 0.63 / 0.63 / 0.67 / 0.71 / 0.78
+CHARGER_FILL = {"baby": 0.63, "kinder": 0.63, "child": 0.67, "teenager": 0.71, "adult": 0.78}
+CHARGER_DOOR_SIZE = {s: (round(w * CHARGER_FILL[s]), round(w * CHARGER_FILL[s] * 62 / 52)) for s, (w, _) in DOOR_SIZE.items()}
+DOORS["charger"] = {s: _door(60, *CHARGER_DOOR_SIZE[s]) for s in STAGES}
+
+
+def bolt(cx, cy, s=1.0):
+    """번개 ⚡ 모양 (지그재그 다각형)."""
+    return [T((cx + 2.6 * s, cy - 8 * s), (cx - 5 * s, cy + 1.2 * s), (cx - 0.4 * s, cy + 1.2 * s), (cx - 2.6 * s, cy + 8 * s),
+              (cx + 5 * s, cy - 1.2 * s), (cx + 0.4 * s, cy - 1.2 * s))]
+
+
+def spark(img, cx, cy, s=1.0):
+    """반짝 불꽃 (네 갈래 별)."""
+    blob(img, [T((cx, cy - 4 * s), (cx + 1.1 * s, cy - 1.1 * s), (cx + 4 * s, cy), (cx + 1.1 * s, cy + 1.1 * s), (cx, cy + 4 * s),
+                 (cx - 1.1 * s, cy + 1.1 * s), (cx - 4 * s, cy), (cx - 1.1 * s, cy - 1.1 * s))], M_BOLT, r=0, line=0.6)
+
+
+def charger_pod(img, x0, x1, top, dome):
+    """둥근 금속 포드: 납작한 돔 + 몸통 + 리벳 박힌 띠 + 아래 받침. 몸통 마스크를 돌려준다."""
+    k = (x1 - x0) / 92
+    band = top + dome + 2
+    rivets = [C(x, band + 2.2 * k, 0.9 * k) for x in range(int(x0) + 6, int(x1) - 3, 9)]
+    m = blob(img, [E(x0, top, x1, top + 2 * dome), T((x0, top + dome), (x1, top + dome), (x1, 120), (x0, 120))], M_METAL, r=1.0,
+             marks=[([T((x0 - 2, band - 1), (x1 + 2, band - 1), (x1 + 2, band + 5.5 * k), (x0 - 2, band + 5.5 * k))], M_METAL_DARK),
+                    (rivets, M_METAL_LIGHT),
+                    ([L([(x0 + 10 * k, top + dome * 0.75), (x0 + 24 * k, top + dome * 0.3)], 3.2 * k)], M_METAL_LIGHT),
+                    ([L([(x0 + 4, band + 10 * k), (x0 + 4, 116)], 1.6)], M_METAL_LIGHT)])
+    blob(img, rrect(x0 - 3, 116, x1 + 3, 124, 3), M_METAL_DARK, r=0, line=0.9)
+    return m
+
+
+def battery_gauge(img, x0, y0, x1, y1):
+    """배터리 눈금: 둥근 테 + 위 꼭지 + 초록 칸 (맨 위 칸만 흐려 충전 중)."""
+    w = x1 - x0
+    blob(img, rrect(x0 + w * 0.3, y0 - 3, x1 - w * 0.3, y0 + 2, 1), M_METAL_DARK, r=0, line=0.7)
+    blob(img, rrect(x0, y0, x1, y1, 2.2), M_PLATE, r=0, line=0.9)
+    n = 4
+    step = (y1 - y0 - 3) / n
+    for i in range(n):
+        by = y1 - 1.5 - (i + 1) * step
+        color = M_BATT if i < n - 1 else mix(M_BATT, M_PLATE, 0.6)
+        paint(img, aa(shapes(rrect(x0 + 2, by + 0.9, x1 - 2, by + step - 0.5, 1))), color)
+
+
+def cable_and_plug(img, x, y, end_x):
+    """포드 옆구리에서 늘어진 전선 (한 번 꼬임) → 바닥의 플러그 (두 발)."""
+    pts = [(x, y), (x - 5, y + 1), (x - 9, y + 6), (x - 6, y + 10), (x - 3, y + 7), (x - 7, y + 4), (end_x + 4, y + 12), (end_x + 2, 119)]
+    blob(img, [L(pts, 2.6)], M_CABLE, r=0, line=0.8)
+    blob(img, rrect(end_x - 3.5, 116, end_x + 7.5, 123.5, 2), M_METAL, r=0, line=0.8,
+         marks=[([L([(end_x - 3, 119.5), (end_x + 8, 119.5)], 1.0)], M_METAL_DARK)])
+    for px in (end_x - 1.5, end_x + 5.5):
+        blob(img, [L([(px, 116), (px, 112.5)], 1.6)], (236, 200, 120), r=0, line=0.5)
+
+
+def charger_door(img, d):
+    """금속 테 → 하늘빛으로 빛나는 아치 문틀 → 푸르스름한 안쪽. 문 안쪽 마스크를 돌려준다."""
+    x0, y0, x1 = d["x"], d["y"], d["x"] + d["w"]
+    blob(img, arch(x0 - 7.5, y0 - 7.5, x1 + 7.5, FLOOR + 1), M_METAL_DARK, r=0)
+    return doorway(img, d, frame=M_GLOW, frame_light=M_GLOW_CORE, inside=M_INSIDE, floor=M_INSIDE_FLOOR, frame_pad=4)
+
+
+def bolt_badge(img, cx, cy, r):
+    """동그란 남색 판 + 하늘빛 테 + 노란 번개 문장."""
+    blob(img, [C(cx, cy, r)], M_GLOW, r=0, line=1.0, marks=[([C(cx, cy, r - max(1.6, r * 0.18))], M_PLATE)])
+    blob(img, bolt(cx, cy, r / 10.5), M_BOLT, r=0, line=0.6)
+
+
+def draw_charger(stage):
+    """충전 스테이션 한 단계 → (캔버스, 문 안쪽, 문턱)."""
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = DOORS["charger"][stage]
+    x0, x1, top, dome = CHARGER_PLAN[stage]["body"]
+    k = (x1 - x0) / 92
+    dcx, dx0, dx1 = d["x"] + d["w"] / 2, d["x"], d["x"] + d["w"]
+    with view(scale=1.0, lift=0):
+        # 꼭대기 안테나 + 빛나는 공
+        ax = (x0 + x1) / 2 + 12 * k
+        blob(img, [L([(ax, top + 4), (ax + 2 * k, top - 8 * k)], 1.8)], M_METAL_DARK, r=0, line=0.7)
+        blob(img, [C(ax + 2 * k, top - 10 * k, 3.6 * k)], M_GLOW, r=0, line=0.8, marks=[([C(ax + 1 * k, top - 11 * k, 1.4 * k)], WHITE)])
+        charger_pod(img, x0, x1, top, dome)
+        cable_and_plug(img, x0 + 1, 98, max(8.0, x0 - 16 * k))
+        # 왼쪽 벽 환기구 (가로 홈 셋)
+        vx0, vx1 = x0 + 5 * k, dx0 - 12
+        if vx1 - vx0 > 5:
+            for i in range(3):
+                vy = d["y"] + 4 + i * 5 * k
+                blob(img, rrect(vx0, vy, vx1, vy + 2.4 * k, 1), M_METAL_DARK, r=0, line=0.5)
+        opening = charger_door(img, d)
+        # 문 위 번개 문장
+        er = min(10.5 * k, (d["y"] - 8 - top - 2) / 2)
+        bolt_badge(img, dcx, d["y"] - 8 - er - 1.5, er)
+        # 오른쪽 배터리 눈금
+        gx0 = dx1 + 11
+        gw = min(11 * k + 1, x1 - 5 - gx0)
+        battery_gauge(img, gx0, d["y"] + 2, gx0 + gw, 110)
+        sill = door_sill(img, d, color=M_METAL_LIGHT)
+        spark(img, ax - 9 * k, top - 6 * k, 0.9 * k)
+        spark(img, ax + 12 * k, top + 2 * k, 0.7 * k)
+        spark(img, max(10.0, x0 - 10 * k), 104, 0.75 * k)
+    return img, opening, sill
+
+
+# =====================================================================
+# 🪨 돌 동굴 — 디멘터의 집 (pet.json "house": "cave"). 둥근 회색 바위가 쌓인 언덕 + 입구를 두른 아치 돌 + 캄캄한 동굴 입구
+# + 바위 위 이끼 + 입구 위에 매달린 종유석과 물방울 + 머리 위 작은 비구름 — 음침하지만 동글동글.
+# =====================================================================
+V_STONE = (174, 172, 180)
+V_STONE_DARK = (146, 144, 154)
+V_STONE_LIGHT = mix(V_STONE, WHITE, 0.4)
+V_INSIDE = (26, 24, 34)
+V_INSIDE_FLOOR = (42, 40, 52)
+V_DEEP = (56, 60, 80)
+V_DEEP_CORE = (80, 88, 116)
+V_MOSS = (122, 170, 110)
+V_DRIP = (160, 200, 232)
+V_CLOUD = (150, 150, 162)
+
+# 디멘터 (몸 배율 0.95) 몸 폭을 같은 방법으로 잰 값 — 단계별 0.56 / 0.57 / 0.62 / 0.66 / 0.71
+CAVE_FILL = {"baby": 0.56, "kinder": 0.57, "child": 0.62, "teenager": 0.66, "adult": 0.71}
+CAVE_DOOR_SIZE = {s: (round(w * CAVE_FILL[s]), round(w * CAVE_FILL[s] * 62 / 52)) for s, (w, _) in DOOR_SIZE.items()}
+DOORS["cave"] = {s: _door(64, *CAVE_DOOR_SIZE[s]) for s in STAGES}
+# 언덕 바위 (teenager 기준, 바닥 가운데 (64, 124)에서 잰 (dx, dy, 반지름, 이끼?)) — 단계마다 문 너비 비율로 줄이고 늘린다
+CAVE_HILL = [(0, -66, 26, True), (-26, -52, 22, False), (27, -50, 23, True), (-14, -76, 14, False), (17, -80, 13, False),
+             (-42, -24, 17, True), (43, -22, 18, False), (-52, -8, 9, False), (54, -8, 10, True)]
+CAVE_CLOUD = {"baby": False, "kinder": False, "child": True, "teenager": True, "adult": True}
+
+
+def boulder(img, cx, cy, r, color=V_STONE, moss=False):
+    """둥근 바위 하나 (외곽선 + 왼쪽 위 밝은 볼록면 + 아래 그늘 + 이끼 모자)."""
+    marks = [([E(cx - r * 1.1, cy + r * 0.35, cx + r * 1.1, cy + r * 1.4)], mix(color, LINE, 0.14)),
+             ([E(cx - r * 0.65, cy - r * 0.7, cx - r * 0.05, cy - r * 0.3)], mix(color, WHITE, 0.35))]
+    if moss:
+        marks.append(([E(cx - r * 0.9, cy - r * 1.3, cx + r * 0.7, cy - r * 0.45), C(cx - r * 0.5, cy - r * 0.45, r * 0.16),
+                       C(cx + r * 0.2, cy - r * 0.4, r * 0.13)], V_MOSS))
+    return blob(img, [E(cx - r, cy - r * 0.92, cx + r, cy + r * 0.92)], color, r=0, line=0.9, marks=marks)
+
+
+def stalactite(img, x, y, length, w=3.2, drip=False):
+    """입구 위에 매달린 종유석 (뾰족한 돌 고드름) + (물방울)."""
+    blob(img, [T((x - w, y), (x + w, y), (x + 0.4, y + length), (x - 0.4, y + length))], V_STONE_DARK, r=0.3, line=0.6)
+    if drip:
+        blob(img, [C(x, y + length + 3.2, 1.3), T((x - 0.9, y + length + 2.8), (x, y + length + 0.6), (x + 0.9, y + length + 2.8))],
+             V_DRIP, r=0, line=0.5)
+
+
+def rain_cloud(img, cx, cy, s=1.0):
+    """머리 위 작은 비구름 (회색 몽글) + 빗방울 둘."""
+    blob(img, [C(cx, cy, 5 * s), C(cx - 6 * s, cy + 2 * s, 3.8 * s), C(cx + 6 * s, cy + 1.6 * s, 4.2 * s),
+               E(cx - 9 * s, cy + 1 * s, cx + 10 * s, cy + 5.5 * s)], V_CLOUD, r=0.6, line=0.8,
+         marks=[([C(cx - 1.5 * s, cy - 2 * s, 2 * s)], mix(V_CLOUD, WHITE, 0.3))])
+    for dx, dy in ((-4, 9), (4, 11)):
+        blob(img, [C(cx + dx * s, cy + dy * s, 1.2 * s),
+                   T((cx + (dx - 0.85) * s, cy + (dy - 0.3) * s), (cx + dx * s, cy + (dy - 2.6) * s), (cx + (dx + 0.85) * s, cy + (dy - 0.3) * s))],
+             V_DRIP, r=0, line=0.5)
+
+
+def draw_cave(stage):
+    """돌 동굴 한 단계 → (캔버스, 문 안쪽, 문턱)."""
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = DOORS["cave"][stage]
+    k = d["w"] / 34
+    kx = min(k, 0.88)  # 가로로는 덜 퍼지게 (큰 단계도 프레임 안에)
+    cx, r = d["x"] + d["w"] / 2, d["w"] / 2
+    acy = d["y"] + r  # 아치 반원의 가운데
+    with view(scale=1.0, lift=0):
+        if CAVE_CLOUD[stage]:
+            rain_cloud(img, 64 + 42 * kx, 124 - 94 * k, 0.9 * k)
+        for i, (dx, dy, br, moss) in enumerate(CAVE_HILL):
+            boulder(img, 64 + dx * kx, 124 + dy * k, br * k, V_STONE if i % 2 == 0 else V_STONE_DARK, moss)
+        # 입구를 두른 아치 돌 (반원 위 다섯 + 양 다리 둘씩)
+        sr = 6.4 * k
+        ring = r + 5.5 * k
+        stones = [(cx + ring * math.cos(math.radians(a)), acy - ring * math.sin(math.radians(a))) for a in (180, 135, 90, 45, 0)]
+        for side in (-1, 1):
+            stones += [(cx + side * ring, acy + (FLOOR - acy) * 0.45), (cx + side * (ring + 0.5), FLOOR - sr * 0.6)]
+        for j, (sx, sy) in enumerate(stones):
+            boulder(img, sx, sy, sr, V_STONE_DARK if j % 2 else V_STONE, moss=(j == 1))
+        opening = doorway(img, d, frame=V_STONE_DARK, frame_light=V_STONE, inside=V_INSIDE, floor=V_INSIDE_FLOOR, frame_pad=2.5)
+        # 동굴 안쪽 깊은 곳의 차가운 빛 (어두운 디멘터 두건이 묻히지 않게 뒤를 은은히 밝힘)
+        paint(img, aa(shapes([E(cx - r * 0.95, d["y"] + 1.5, cx + r * 0.95, d["y"] + r * 2.1)])), V_DEEP, clip=opening)
+        paint(img, aa(shapes([E(cx - r * 0.6, d["y"] + r * 0.35, cx + r * 0.6, d["y"] + r * 1.5)])), V_DEEP_CORE, clip=opening)
+        # 입구 위 종유석 + 물방울
+        for fx, ln, drip in ((-0.55, 7, False), (-0.2, 10, True), (0.3, 6, False), (0.6, 8, True)):
+            sx = cx + fx * r
+            sy = acy - math.sqrt(max(0.0, r * r - (sx - cx) ** 2)) - 1
+            stalactite(img, sx, sy, ln * k, 2.6 * k, drip)
+        sill = door_sill(img, d, color=V_STONE_LIGHT)
+        dry_grass(img, [tuft(64 - 58 * kx, 125, 6 * k, -1), tuft(64 + 60 * kx, 125, 6 * k, 1)])
+        if stage in ("teenager", "adult"):
+            bat(img, 64 - 46 * kx, 124 - 86 * k, 0.8 * k)
+    return img, opening, sill
+
+
+# =====================================================================
+# 🖤 검은 모던 하우스 — 박쥐인간의 집 (pet.json "house": "modern"). 무광 검정 위층 상자가 숯빛 아래층 위로 오른쪽으로 쑥 튀어나온
+# 캔틸레버 큐브 + 바닥부터 천장까지 통유리 (따뜻한 호박빛) + 가는 은빛 테 + 군더더기 없는 문 + 지붕 위 작은 박쥐 풍향계.
+# 검은 집이라 외곽선도 갈색 대신 거의 검정.
+# =====================================================================
+N_BLACK = (36, 36, 42)
+N_CHAR = (58, 58, 66)
+N_SLAT = mix(N_CHAR, (0, 0, 0), 0.3)
+N_LINE = (14, 14, 18)
+N_TRIM = (206, 210, 218)
+N_GLOW = (255, 204, 120)
+N_GLOW_CORE = (255, 226, 168)
+N_INSIDE = (30, 28, 34)
+N_INSIDE_FLOOR = (64, 54, 48)
+N_BAT = (70, 70, 82)
+
+# 단계별 집 — lower: 아래층 (x0, x1, 위) · upper: 위층 (x0, x1, 위, 아래) · door: 문 가운데 x
+MODERN_PLAN = {
+    "baby": dict(lower=(28, 90, 88), upper=(36, 102, 56, 88), door=46),
+    "kinder": dict(lower=(24, 92, 84), upper=(32, 106, 50, 84), door=44),
+    "child": dict(lower=(20, 94, 80), upper=(30, 110, 44, 80), door=42),
+    "teenager": dict(lower=(16, 96, 76), upper=(26, 114, 38, 76), door=40),
+    "adult": dict(lower=(12, 98, 72), upper=(22, 118, 36, 72), door=40),
+}
+# 박쥐인간 몸 폭을 같은 방법으로 잰 값 — 단계별 0.50 / 0.51 / 0.50 / 0.55 / 0.67
+MODERN_FILL = {"baby": 0.5, "kinder": 0.51, "child": 0.5, "teenager": 0.55, "adult": 0.67}
+MODERN_DOOR_SIZE = {s: (round(w * MODERN_FILL[s]), round(w * MODERN_FILL[s] * 62 / 52)) for s, (w, _) in DOOR_SIZE.items()}
+DOORS["modern"] = {s: _door(MODERN_PLAN[s]["door"], *MODERN_DOOR_SIZE[s]) for s in STAGES}
+
+
+def glass_wall(img, x0, y0, x1, y1):
+    """통유리 창: 호박빛 유리 + 가운데 밝은 빛 + 은빛 세로 창살 + 비스듬한 반사."""
+    n = max(1, round((x1 - x0) / 18))
+    mullions = [L([(x0 + (x1 - x0) * i / (n + 1), y0), (x0 + (x1 - x0) * i / (n + 1), y1)], 1.1) for i in range(1, n + 1)]
+    blob(img, rrect(x0, y0, x1, y1, 1), N_GLOW, r=0, line=0.8, line_color=N_LINE,
+         marks=[([E(x0 + (x1 - x0) * 0.15, y0 + (y1 - y0) * 0.2, x1 - (x1 - x0) * 0.15, y1 + (y1 - y0) * 0.4)], N_GLOW_CORE),
+                (mullions, N_TRIM),
+                ([L([(x0 + 3, y1 - 3), (x0 + 9, y0 + 3)], 1.4), L([(x0 + 8, y1 - 3), (x0 + 12, y0 + 7)], 0.9)], mix(N_GLOW_CORE, WHITE, 0.5))])
+
+
+def bat_vane(img, x, roof, s=1.0):
+    """지붕 위 박쥐 풍향계: 은빛 깃대 + 화살 + 동글동글한 검은 아기 박쥐 (하얀 눈)."""
+    top = roof - 15 * s
+    blob(img, [L([(x, roof), (x, top)], 1.2)], N_TRIM, r=0, line=0.6, line_color=N_LINE)
+    blob(img, [L([(x - 7 * s, top + 3 * s), (x + 6 * s, top + 3 * s)], 1.0), T((x + 6 * s, top + 1.5 * s), (x + 9 * s, top + 3 * s), (x + 6 * s, top + 4.5 * s))],
+         N_TRIM, r=0, line=0.5, line_color=N_LINE)
+    bat(img, x, top - 4 * s, 0.9 * s, color=N_BAT, line_color=N_LINE)
+
+
+def modern_door(img, d):
+    """군더더기 없는 문: 은빛 네모 테 → 숯빛 벽 → 둥근 위 열린 문 (어둡고 바닥만 따뜻하게) + 옆 세로 불빛 띠. 문 안쪽 마스크를 돌려준다."""
+    x0, y0, x1 = d["x"], d["y"], d["x"] + d["w"]
+    blob(img, rrect(x0 - 4, y0 - 4, x1 + 4, FLOOR + 1, 1.5), N_TRIM, r=0, line=0.8, line_color=N_LINE)
+    paint(img, aa(shapes([T((x0 - 2, y0 - 2), (x1 + 2, y0 - 2), (x1 + 2, FLOOR), (x0 - 2, FLOOR))])), N_BLACK)
+    blob(img, rrect(x1 + 6, y0 + 4, x1 + 8.5, FLOOR - 6, 1), N_GLOW_CORE, r=0, line=0.6, line_color=N_LINE)
+    return blob(img, arch(x0, y0, x1, FLOOR), N_INSIDE, r=0, line=0.7, line_color=N_LINE,
+                marks=[([E(x0 - 6, FLOOR - 8, x1 + 6, FLOOR + 8)], N_INSIDE_FLOOR)])
+
+
+def draw_modern(stage):
+    """검은 모던 하우스 한 단계 → (캔버스, 문 안쪽, 문턱)."""
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = DOORS["modern"][stage]
+    p = MODERN_PLAN[stage]
+    lx0, lx1, ltop = p["lower"]
+    ux0, ux1, utop, ubot = p["upper"]
+    k = (ux1 - ux0) / 88
+    with view(scale=1.0, lift=0):
+        bat_vane(img, ux1 - 14 * k, utop - 2, 0.85 * k + 0.15)
+        # 아래층: 숯빛 세로 널판 + 통유리
+        slats = [L([(x, ltop), (x, 124)], 0.8) for x in range(int(lx0) + 5, int(lx1), 5)]
+        blob(img, rrect(lx0, ltop - 2, lx1, 124, 1.5), N_CHAR, r=0, line=1.0, line_color=N_LINE, marks=[(slats, N_SLAT)])
+        gx0 = d["x"] + d["w"] + 13
+        if lx1 - 5 - gx0 >= 8:
+            glass_wall(img, gx0, ltop + 6, lx1 - 5, 116)
+        # 위층: 무광 검정 상자 (오른쪽으로 튀어나옴) + 가로로 긴 통유리 + 은빛 지붕 테·층 테
+        blob(img, rrect(ux0, utop, ux1, ubot, 1.5), N_BLACK, r=0, line=1.0, line_color=N_LINE)
+        glass_wall(img, ux0 + 7 * k, utop + 7, ux1 - 6 * k, ubot - 7)
+        blob(img, rrect(ux0 - 3, utop - 3, ux1 + 3, utop + 2, 1), N_TRIM, r=0, line=0.8, line_color=N_LINE)
+        blob(img, rrect(ux0 - 1, ubot - 1.5, ux1 + 1, ubot + 1.5, 0.8), N_TRIM, r=0, line=0.7, line_color=N_LINE)
+        opening = modern_door(img, d)
+        sill = door_sill(img, d, color=N_TRIM)
+        # 바닥 판 (집 밑 짙은 받침)
+        blob(img, rrect(lx0 - 4, 121, d["x"] - 8, 125, 1), N_CHAR, r=0, line=0.7, line_color=N_LINE)
+        blob(img, rrect(d["x"] + d["w"] + 8, 121, max(lx1, ux1) + 2, 125, 1), N_CHAR, r=0, line=0.7, line_color=N_LINE)
+    return img, opening, sill
+
+
 XMAS_SMOKE = {}  # 단계 → 굴뚝 입구 (그림 좌표) — draw_xmas가 채운다
 
 
@@ -1151,6 +1463,12 @@ def draw(kind="house", stage="teenager"):
         return draw_castle(stage)
     if kind == "shack":
         return draw_shack(stage)
+    if kind == "charger":
+        return draw_charger(stage)
+    if kind == "cave":
+        return draw_cave(stage)
+    if kind == "modern":
+        return draw_modern(stage)
     return HOUSE_DRAW[stage]()
 
 
@@ -1188,7 +1506,7 @@ def pet_in_door(pet, door=DOOR, size=DOOR_PET):
 
 
 def build(out_dir=OUT_DIR, kinds=KINDS):
-    """모든 단계의 집·귀신의 집·크리스마스 벽돌집을 그려 저장한다. {(kind, stage): (그림, 앞 레이어)}를 돌려준다.
+    """모든 단계의 집 (KINDS 모든 종류)을 그려 저장한다. {(kind, stage): (그림, 앞 레이어)}를 돌려준다.
     kinds: 이 종류만 다시 그린다 (예: python tools/draw_house.py xmas)."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1315,12 +1633,34 @@ def preview_shack(arts, path=PREVIEW_SHACK):
     _house_rows_preview(arts, [("shack", "voldemort"), ("shack", "dementor")], path)
 
 
+def preview_charger(arts, path=PREVIEW_CHARGER):
+    """충전 스테이션 + 무쇠인간."""
+    _house_rows_preview(arts, [("charger", "musoe")], path)
+
+
+def preview_cave(arts, path=PREVIEW_CAVE):
+    """돌 동굴 + 디멘터."""
+    _house_rows_preview(arts, [("cave", "dementor")], path)
+
+
+def preview_modern(arts, path=PREVIEW_MODERN):
+    """검은 모던 하우스 + 박쥐인간."""
+    _house_rows_preview(arts, [("modern", "bat")], path)
+
+
 def main():
     if sys.argv[1:] in (["castle"], ["shack"]):  # 호그와트 성·나무집만 다시 그린다
         arts = build(kinds=("castle", "shack"))
         preview_castle(arts)
         preview_shack(arts)
         print("ok: castle + shack houses")
+        return
+    if sys.argv[1:] in (["charger"], ["cave"], ["modern"]):  # 충전 스테이션·동굴·모던 하우스만 다시 그린다
+        arts = build(kinds=("charger", "cave", "modern"))
+        preview_charger(arts)
+        preview_cave(arts)
+        preview_modern(arts)
+        print("ok: charger + cave + modern houses")
         return
     if sys.argv[1:] == ["xmas"]:  # 크리스마스 벽돌집만 다시 그린다
         preview_xmas(build(kinds=("xmas",)))
@@ -1337,7 +1677,10 @@ def main():
     preview_xmas(arts)
     preview_castle(arts)
     preview_shack(arts)
-    print("ok: houses + haunted houses + xmas houses + castles + shacks")
+    preview_charger(arts)
+    preview_cave(arts)
+    preview_modern(arts)
+    print("ok: houses + haunted houses + xmas houses + castles + shacks + chargers + caves + modern houses")
 
 
 if __name__ == "__main__":

@@ -178,7 +178,7 @@
     "adult": 0.95
   },
   "locomotion": "fly",
-  "house": "shack",
+  "house": "cave",
   "dementor": true,
   "head": {
     "baby": {
