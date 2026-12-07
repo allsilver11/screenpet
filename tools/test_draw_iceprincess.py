@@ -55,7 +55,7 @@ def test_manifest_is_a_frost_wand_princess_who_loves_shaved_ice(out):
     m = json.loads((out / "iceprincess" / "pet.json").read_text(encoding="utf-8"))
     assert m["name"] == "얼음공주"
     assert m["favorite_food"] == {"emoji": "🍧", "name": "빙수"}
-    assert m["frost_wand"] is True and "house" not in m and m["personality"] == "friendly"
+    assert m["frost_wand"] is True and m["house"] == "icecastle" and m["personality"] == "friendly"
     assert "spells" not in m and "broom_rider" not in m and "juggler" not in m and "hugger" not in m
     for key in ("chatter", "tickle", "grumpy", "frosty"):
         assert m["speech"][key] and all(len(s) <= 20 and s.isascii() for s in m["speech"][key]), key

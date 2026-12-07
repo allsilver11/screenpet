@@ -289,8 +289,8 @@
     "adult": 0.9
   },
   "personality": "playful",
-  "house": "neon",
   "hop_share": 0.5,
+  "house": "neon",
   "timid": true,
   "energetic": true,
   "rigging": true,

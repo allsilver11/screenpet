@@ -61,7 +61,7 @@ def test_nothing_is_clipped_by_the_cell_before_fitting(st):
 
 def test_manifest(out):
     m = json.loads((out / "snowman" / "pet.json").read_text(encoding="utf-8"))
-    assert m["name"] == "눈사람" and m["personality"] == "playful" and m["house"] == "xmas" and m["hop_share"] == 0.5
+    assert m["name"] == "눈사람" and m["personality"] == "playful" and m["house"] == "icecastle" and m["hop_share"] == 0.5
     assert m["favorite_food"] == {"emoji": "🍧", "name": "빙수"} and m["snow_cloud"] is True
     assert m["speech"]["chatter"] == ["brrr~", "snow!", "♪"] and m["speech"]["tickle"] == ["hehe!"] and m["speech"]["grumpy"] == ["hmph!"]
     assert m["speech"]["hungry"] and m["speech"]["full"] and m["speech"]["level_up"]

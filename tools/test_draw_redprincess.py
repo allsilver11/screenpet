@@ -55,7 +55,7 @@ def test_manifest_is_a_bouncy_hugger_who_loves_lollipops(out):
     m = json.loads((out / "redprincess" / "pet.json").read_text(encoding="utf-8"))
     assert m["name"] == "빨간머리공주"
     assert m["favorite_food"] == {"emoji": "🍭", "name": "막대사탕"}
-    assert m["hugger"] is True and "house" not in m and m["personality"] == "playful" and m["hop_share"] == 0.35
+    assert m["hugger"] is True and m["house"] == "icecastle" and m["personality"] == "playful" and m["hop_share"] == 0.35
     assert "spells" not in m and "juggler" not in m and "frost_wand" not in m
     for key in ("chatter", "tickle", "grumpy", "hug_time"):
         assert m["speech"][key] and all(len(s) <= 20 and s.isascii() for s in m["speech"][key]), key

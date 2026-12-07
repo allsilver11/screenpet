@@ -54,7 +54,7 @@ def test_manifest_is_a_playful_walker_that_loves_shrimp(out):
     assert m["name"] == "펭귄"
     assert m["favorite_food"] == {"emoji": "🦐", "name": "새우"}
     assert m["personality"] == "playful"
-    assert "locomotion" not in m and "hop_share" not in m and "house" not in m
+    assert "locomotion" not in m and "hop_share" not in m and m["house"] == "igloo"
     assert "spin" not in m["animations"]["roll"], "구르는 대신 배로 미끄러진다 (앱이 돌리지 않는다)"
     assert "climb" not in m["animations"] and "sting" not in m["animations"]
     assert "waddle~" in m["speech"]["chatter"]
