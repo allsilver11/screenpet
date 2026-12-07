@@ -67,7 +67,7 @@ pub fn window_size(stage: Stage) -> (f64, f64) {
     (side.max(MIN_WIDTH), side + BUBBLE_SPACE)
 }
 
-/// 집 그림(128×128) 안의 문 사각형 (그림 좌표) — ui/house/<house|haunted|xmas|castle|shack|charger|cave|modern|igloo|neon|hammock>_<stage>.json `door` {x, y, w, h}.
+/// 집 그림(128×128) 안의 문 사각형 (그림 좌표) — ui/house/<house|haunted|xmas|castle|shack|charger|cave|modern|igloo|neon|hammock|icecastle>_<stage>.json `door` {x, y, w, h}.
 /// (해먹 json엔 누울 자리 `lie`도 있지만 house.js만 씀)
 /// 앱은 문 가운데 x만 씀 (문간 그리기는 house.js가 json을 직접 읽음).
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -97,7 +97,7 @@ macro_rules! door_of_stage {
     };
 }
 
-/// 집·귀신의 집·크리스마스 벽돌집·🏰 호그와트 성·🏚️ 나무집·⚡ 충전 스테이션·🪨 동굴·🖤 모던 하우스·🧊 이글루·💡 네온 집·🕸️ 거미줄 해먹의 문 json
+/// 집·귀신의 집·크리스마스 벽돌집·🏰 호그와트 성·🏚️ 나무집·⚡ 충전 스테이션·🪨 동굴·🖤 모던 하우스·🧊 이글루·💡 네온 집·🕸️ 거미줄 해먹·❄️ 얼음성의 문 json
 macro_rules! door_of_kind {
     ($dir:literal, $kind:expr, $stage:expr) => {
         match $kind {
@@ -112,6 +112,7 @@ macro_rules! door_of_kind {
             HouseKind::Igloo => door_of_stage!($dir, "igloo", $stage),
             HouseKind::Neon => door_of_stage!($dir, "neon", $stage),
             HouseKind::Hammock => door_of_stage!($dir, "hammock", $stage),
+            HouseKind::IceCastle => door_of_stage!($dir, "icecastle", $stage),
         }
     };
 }

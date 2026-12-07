@@ -135,9 +135,9 @@ def test_rabbit_manifest_keeps_hop_share():
 
 
 def test_manifest_house_kind():
-    """호박은 귀신의 집, 마법사들은 호그와트 성·나무집, 디멘터는 동굴, 무쇠인간은 충전 스테이션, 박쥐인간은 검은 모던 하우스, 펭귄은 이글루, 흐물이는 네온 집, 거미인간은 거미줄 해먹 (pet.json house) — 다시 그려도 칸이 남고, 들어 있는 pet.json과 같다. 보통 집은 적지 않는다."""
+    """호박은 귀신의 집, 마법사들은 호그와트 성·나무집, 디멘터는 동굴, 무쇠인간은 충전 스테이션, 박쥐인간은 검은 모던 하우스, 펭귄은 이글루, 흐물이는 네온 집, 거미인간은 거미줄 해먹, 눈사람은 얼음성 (pet.json house) — 다시 그려도 칸이 남고, 들어 있는 pet.json과 같다. 보통 집은 적지 않는다."""
     import json
-    want = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "xmas", "rascal": "xmas",
+    want = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "icecastle", "rascal": "xmas",
             "harry": "castle", "hermione": "castle", "hagrid": "castle", "voldemort": "shack", "dementor": "cave", "musoe": "charger", "bat": "modern", "penguin": "igloo", "heumul": "neon", "spider": "hammock"}
     pets = Path(__file__).resolve().parent.parent / "ui" / "pets"
     for d in sorted(p for p in pets.iterdir() if (p / "pet.json").is_file()):

@@ -123,6 +123,9 @@ pub enum HouseKind {
     Neon,
     /// 🕸️ 거미인간의 거미줄 해먹 (ui/house/hammock_<stage> — 나무 기둥 둘 사이 은빛 거미줄 해먹, 펫은 json lie 자리에 누움)
     Hammock,
+    /// ❄️ 눈사람의 얼음성 (ui/house/icecastle_<stage> — 얼음 블록 벽, 고드름 성가퀴, 짙은 얼음빛 고깔 첨탑, 서리 아치 문, 눈 바닥)
+    #[serde(rename = "icecastle")]
+    IceCastle,
 }
 
 /// 그림 시트의 동작 하나
@@ -1191,14 +1194,16 @@ mod tests {
         assert_eq!(parse_manifest(&with("neon")).unwrap().house_kind(), HouseKind::Neon);
         // 거미인간의 거미줄 해먹
         assert_eq!(parse_manifest(&with("hammock")).unwrap().house_kind(), HouseKind::Hammock);
+        // 눈사람의 얼음성
+        assert_eq!(parse_manifest(&with("icecastle")).unwrap().house_kind(), HouseKind::IceCastle);
     }
 
-    /// 번들 pet.json: 호박은 귀신의 집, 루돌프·산타는 크리스마스 벽돌집, 해리·헤르미온느·해그리드는 호그와트 성, 볼드모트는 나무집, 디멘터는 동굴, 무쇠인간은 충전 스테이션, 박쥐인간은 모던 하우스, 펭귄은 이글루, 흐물이는 네온 집, 거미인간은 거미줄 해먹, 나머지는 보통 집
+    /// 번들 pet.json: 호박은 귀신의 집, 루돌프·산타·말썽이는 크리스마스 벽돌집, 해리·헤르미온느·해그리드는 호그와트 성, 볼드모트는 나무집, 디멘터는 동굴, 무쇠인간은 충전 스테이션, 박쥐인간은 모던 하우스, 펭귄은 이글루, 흐물이는 네온 집, 거미인간은 거미줄 해먹, 눈사람은 얼음성, 나머지는 보통 집
     #[test]
     fn bundled_pets_pick_their_house() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/pets");
         for (id, kind) in [("pumpkin", HouseKind::Haunted), ("cat", HouseKind::House),
-                           ("rudolph", HouseKind::Xmas), ("santa", HouseKind::Xmas), ("snowman", HouseKind::Xmas),
+                           ("rudolph", HouseKind::Xmas), ("santa", HouseKind::Xmas), ("rascal", HouseKind::Xmas), ("snowman", HouseKind::IceCastle),
                            ("harry", HouseKind::Castle), ("hermione", HouseKind::Castle), ("hagrid", HouseKind::Castle),
                            ("voldemort", HouseKind::Shack), ("dementor", HouseKind::Cave),
                            ("musoe", HouseKind::Charger), ("bat", HouseKind::Modern), ("penguin", HouseKind::Igloo), ("heumul", HouseKind::Neon),

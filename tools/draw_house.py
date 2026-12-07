@@ -1,9 +1,9 @@
 """카와이 펫 집 — draw_pets.py 엔진(슈퍼샘플 마스크·melt·외곽선·paint)으로 그린 128px 집, 단계마다 하나씩
 + 호박의 귀신의 집 + 루돌프·산타의 크리스마스 벽돌집 + 해리·헤르미온느·해그리드의 호그와트 성 + 볼드모트의 쓰러져 가는 나무집
 + 무쇠인간의 충전 스테이션 + 디멘터의 돌 동굴 + 박쥐인간의 검은 모던 하우스 + 펭귄의 이글루 + 흐물이의 네온 집
-+ 거미인간의 거미줄 해먹 (펫이 json "lie" 자리에 누움) (pet.json "house").
++ 거미인간의 거미줄 해먹 (펫이 json "lie" 자리에 누움) + 눈사람의 얼음성 (pet.json "house").
 
-    python tools/draw_house.py  → ui/house/{house,haunted,xmas,castle,shack,charger,cave,modern,igloo,neon,hammock}_<stage>{.png,_front.png,.json} + ui/house/xmas_smoke.png
+    python tools/draw_house.py  → ui/house/{house,haunted,xmas,castle,shack,charger,cave,modern,igloo,neon,hammock,icecastle}_<stage>{.png,_front.png,.json} + ui/house/xmas_smoke.png
                                   + ui/house/{house.png, house_front.png, house.json} (teenager 집 별칭)
                                   + tools/preview/house.png (teenager 집), tools/preview/houses.png (모든 단계 × 집)
                                   + tools/preview/haunted.png (모든 단계 × 귀신의 집 + 호박)
@@ -13,8 +13,9 @@
                                   + tools/preview/{charger,cave,modern}_house.png (모든 단계 × 충전 스테이션 + 무쇠인간 / 동굴 + 디멘터 / 모던 하우스 + 박쥐인간)
                                   + tools/preview/igloo_house.png (모든 단계 × 이글루 + 펭귄), tools/preview/neon_house.png (네온 집 + 흐물이)
                                   + tools/preview/hammock_house.png (모든 단계 × 거미줄 해먹 + 누운 거미인간)
+                                  + tools/preview/icecastle_house.png (모든 단계 × 얼음성 + 눈사람)
     python tools/draw_house.py xmas → 크리스마스 벽돌집만 · castle (또는 shack) → 호그와트 성·나무집만
-                                  · charger (또는 cave, modern) → 충전 스테이션·동굴·모던 하우스만 · igloo → 이글루만 · neon → 네온 집만 · hammock → 거미줄 해먹만
+                                  · charger (또는 cave, modern) → 충전 스테이션·동굴·모던 하우스만 · igloo → 이글루만 · neon → 네온 집만 · hammock → 거미줄 해먹만 · icecastle → 얼음성만
 
 앱의 겹치기 순서: <art>.png → 문 사각형(<art>.json "door")으로 잘라낸 펫 → <art>_front.png
 <art>_front.png는 펫 앞에 와야 하는 부분(문틀·아치 위 벽 모서리·문턱)만 담고, 문 안쪽은 투명하다.
@@ -50,6 +51,7 @@ PREVIEW_IGLOO = ROOT / "tools" / "preview" / "igloo_house.png"
 PREVIEW_NEON = ROOT / "tools" / "preview" / "neon_house.png"
 PREVIEW_MODERN = ROOT / "tools" / "preview" / "modern_house.png"
 PREVIEW_HAMMOCK = ROOT / "tools" / "preview" / "hammock_house.png"
+PREVIEW_ICECASTLE = ROOT / "tools" / "preview" / "icecastle_house.png"
 
 # 단계별 하우스 창 배율 (src-tauri/src/house.rs house_scale, ui/house.js HOUSE_SCALE와 같다)
 HOUSE_SCALE = {"baby": 0.55, "kinder": 0.68, "child": 0.82, "teenager": 1.0, "adult": 1.12}
@@ -58,7 +60,7 @@ DOOR_PET = (52 - 2) / 0.7
 # 문간 펫 발 숨김: 문 바닥 아래로 SILL_HIDE + 스프라이트 × FEET_PAD (ui/house.js와 같다)
 SILL_HIDE = 6
 FEET_PAD = 0.1
-KINDS = ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon", "hammock")
+KINDS = ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon", "hammock", "icecastle")
 
 # ---- 색 ----
 WALL = (255, 238, 212)
@@ -128,7 +130,7 @@ HAUNTED_FILL = {"baby": 0.59, "kinder": 0.65, "child": 0.71, "teenager": 0.78, "
 HAUNTED_DOOR_SIZE = {s: (round(w * HAUNTED_FILL[s]), round(w * HAUNTED_FILL[s] * 62 / 52)) for s, (w, _) in DOOR_SIZE.items()}
 HAUNTED_DOOR_X = {"baby": 56, "kinder": 46, "child": 46, "teenager": 44, "adult": 44}
 DOORS["haunted"] = {s: _door(HAUNTED_DOOR_X[s], *HAUNTED_DOOR_SIZE[s]) for s in STAGES}
-# 크리스마스 벽돌집 (문은 루돌프 0.9 · 산타 1.1일 때 잰 값 — 지금 루돌프 0.84 · 눈사람 0.9는 그대로 들어가고, 1.65로 키운 산타는 꼭 맞게 찬다): 루돌프는 귀가 넓어 고양이보다 넓고
+# 크리스마스 벽돌집 (문은 루돌프 0.9 · 산타 1.1일 때 잰 값 — 지금 루돌프 0.84는 그대로 들어가고, 1.65로 키운 산타는 꼭 맞게 찬다): 루돌프는 귀가 넓어 고양이보다 넓고
 # 산타는 좁다 — 같은 방법으로 잰 두 몸 폭의 평균, 단계별 루돌프 1.11 / 1.13 / 1.14 / 1.13 / 1.00, 산타 0.67 / 0.69 / 0.71 / 0.75 / 0.88
 XMAS_FILL = {"baby": 0.89, "kinder": 0.91, "child": 0.92, "teenager": 0.93, "adult": 0.94}
 XMAS_DOOR_SIZE = {s: (round(w * XMAS_FILL[s]), round(w * XMAS_FILL[s] * 62 / 52)) for s, (w, _) in DOOR_SIZE.items()}
@@ -1740,6 +1742,214 @@ def draw_neon(stage):
     return img, opening, sill
 
 
+# =====================================================================
+# ❄️ 얼음성 — 눈사람의 집 (pet.json "house": "icecastle"). 연하늘·하양 얼음 블록 성벽 (비치는 듯한 빗금 반짝임) + 톱니 성가퀴에
+# 매달린 고드름 + 짙은 얼음 파랑 고깔 첨탑 (처마에 눈 테·고드름, 단계가 클수록 많다) + 가운데 탑의 눈송이 둥근 창
+# + 서리 낀 얼음 아치 문 (안은 짙은 얼음 파랑 — 하얀 눈사람이 또렷이) + 눈 바닥 + 반짝이는 눈송이.
+# =====================================================================
+IC_ICE = (226, 242, 252)
+IC_ICE_SHADE = (198, 226, 247)
+IC_SEAM = (156, 200, 236)
+IC_GLINT = (250, 253, 255)
+IC_ROOF = (84, 148, 214)
+IC_ROOF_BACK = mix(IC_ROOF, (150, 190, 230), 0.3)
+IC_ROOF_DARK = mix(IC_ROOF, (30, 60, 120), 0.3)
+IC_ROOF_LIGHT = mix(IC_ROOF, WHITE, 0.4)
+IC_ICICLE = (236, 248, 255)
+IC_FROST = (186, 222, 248)
+IC_INSIDE = (38, 70, 136)
+IC_INSIDE_FLOOR = (58, 96, 160)
+IC_WINDOW = (52, 96, 170)
+IC_SNOW = (252, 253, 255)
+IC_LINE = (66, 104, 150)  # 얼음 외곽선 — 검정 대신 짙은 얼음빛
+
+# 눈사람 몸 폭을 같은 방법으로 잰 값 — 단계별 0.65 / 0.74 / 0.81 / 0.71 / 0.79
+ICECASTLE_FILL = {"baby": 0.65, "kinder": 0.74, "child": 0.81, "teenager": 0.71, "adult": 0.79}
+ICECASTLE_DOOR_SIZE = {s: (round(w * ICECASTLE_FILL[s]), round(w * ICECASTLE_FILL[s] * 62 / 52)) for s, (w, _) in DOOR_SIZE.items()}
+# 성 크기 배율 (teenager 1.0) — 문은 성 가운데. 아기 성도 너무 작아지지 않게 문 배율보다 덜 줄인다
+ICECASTLE_K = {"baby": 0.9, "kinder": 0.94, "child": 0.97, "teenager": 1.0, "adult": 1.04}
+DOORS["icecastle"] = {s: _door(64, *ICECASTLE_DOOR_SIZE[s]) for s in STAGES}
+# 단계별 탑 (teenager 좌표, k배로 줄임) — (가운데, 폭, 몸 위, 고깔 끝, 앞?) — 뒤 탑은 성벽 뒤, 앞 탑은 성벽 양 끝. 첫 탑은 눈송이 창
+ICECASTLE_TOWERS = {
+    "baby": [(64, 26, 42, 14, False), (26, 22, 60, 30, True), (102, 22, 60, 30, True)],
+    "kinder": [(64, 26, 40, 12, False), (25, 22, 58, 28, True), (103, 22, 58, 28, True)],
+    "child": [(64, 24, 38, 12, False), (42, 14, 50, 28, False), (86, 14, 50, 28, False), (24, 21, 58, 26, True), (104, 21, 58, 26, True)],
+    "teenager": [(64, 24, 36, 12, False), (42, 15, 48, 24, False), (86, 15, 48, 24, False), (24, 21, 56, 24, True), (104, 21, 56, 24, True)],
+    "adult": [(64, 26, 34, 12, False), (42, 16, 46, 22, False), (86, 16, 46, 22, False), (23, 22, 54, 22, True), (105, 22, 54, 22, True)],
+}
+ICECASTLE_WALL_TOP = 68  # 성벽 위 (teenager 좌표)
+
+
+def ice_seams(x0, x1, top, bottom, step=9, w=0.8):
+    """얼음 블록 줄눈: 가로 줄 + 엇갈린 세로 토막 — L 도형 목록."""
+    seams = []
+    ys = [top + step * (i + 1) for i in range(int((bottom - top) // step))]
+    for i, y in enumerate(ys):
+        seams.append(L([(x0 - 2, y), (x1 + 2, y)], w))
+        x = x0 + 4 + (step * 0.7 if i % 2 else 0)
+        while x < x1 - 2:
+            seams.append(L([(x, y - step), (x, y)], w))
+            x += step * 1.4
+    return seams
+
+
+def icicles(img, x0, x1, y, k, step=5.0, long=6.0):
+    """처마·성가퀴 아래 매달린 고드름 줄 (길고 짧게 번갈아)."""
+    tris = []
+    x, i = x0, 0
+    while x <= x1:
+        h = long * k * (1.0, 0.55, 0.75)[i % 3]
+        tris.append(T((x - 1.7 * k, y - 1), (x + 1.7 * k, y - 1), (x + 0.25, y + h), (x - 0.25, y + h)))
+        x += step * k
+        i += 1
+    blob(img, tris, IC_ICICLE, r=0, line=0.55, line_color=IC_LINE)
+
+
+def snowflake(img, cx, cy, r, color=WHITE, line=0.5, w=1.1):
+    """눈송이 ❄ — 여섯 갈래 + 갈래마다 작은 V 가지."""
+    arms = []
+    for i in range(6):
+        a = math.radians(90 + 60 * i)
+        arms.append(L([(cx, cy), (cx + r * math.cos(a), cy - r * math.sin(a))], w))
+        bx, by = cx + r * 0.6 * math.cos(a), cy - r * 0.6 * math.sin(a)
+        for da in (-45, 45):
+            b = a + math.radians(da)
+            arms.append(L([(bx, by), (bx + r * 0.32 * math.cos(b), by - r * 0.32 * math.sin(b))], w * 0.8))
+    blob(img, arms, color, r=0, line=line, line_color=IC_LINE)
+
+
+def sparkle(img, cx, cy, s, color=IC_GLINT):
+    """반짝이 별 (네 갈래)."""
+    blob(img, [T((cx, cy - 4 * s), (cx + 1.0 * s, cy - 1.0 * s), (cx + 4 * s, cy), (cx + 1.0 * s, cy + 1.0 * s),
+                 (cx, cy + 4 * s), (cx - 1.0 * s, cy + 1.0 * s), (cx - 4 * s, cy), (cx - 1.0 * s, cy - 1.0 * s))],
+         color, r=0, line=0.5, line_color=IC_LINE)
+
+
+def ice_tower(img, cx, w, top, tip, k, front=True, rose=False):
+    """얼음 탑: 얼음 블록 몸통 (오른쪽 그늘·왼쪽 빗금 반짝임) + 짙은 얼음 파랑 고깔 (눈 테·고드름) + 좁은 아치 창 / 눈송이 둥근 창."""
+    x0, x1 = cx - w / 2, cx + w / 2
+    blob(img, [T((x0, top), (x1, top), (x1, 124), (x0, 124))], IC_ICE if front else IC_ICE_SHADE, r=0.6, line=0.9, line_color=IC_LINE,
+         marks=[([T((cx + w * 0.22, top), (x1 + 1, top), (x1 + 1, 124), (cx + w * 0.22, 124))], IC_ICE_SHADE if front else IC_SEAM),
+                (ice_seams(x0, x1, top + 2, 122, step=8 * k), IC_SEAM),
+                ([L([(x0 + w * 0.2, top + 14 * k), (x0 + w * 0.42, top + 6 * k)], 1.4 * k),
+                  L([(x0 + w * 0.2, top + 24 * k), (x0 + w * 0.36, top + 18 * k)], 1.0 * k)], IC_GLINT)])
+    eave = top + 2
+    roof = IC_ROOF if front else IC_ROOF_BACK
+    cone = [T((x0 - 3 * k, eave), (cx - 1.0, tip + 1.5), (cx, tip), (cx + 1.0, tip + 1.5), (x1 + 3 * k, eave))]
+    blob(img, cone, roof, r=0.5, line=0.9, line_color=IC_LINE,
+         marks=[([T((cx, tip), (x1 + 4 * k, eave + 1), (cx + w * 0.08, eave + 1))], IC_ROOF_DARK if front else roof),
+                ([L([(cx - w * 0.28, eave - 3 * k), (cx - 1.2, tip + 5 * k)], 1.4 * k)], IC_ROOF_LIGHT)])
+    # 처마 눈 테 + 고드름
+    blob(img, rrect(x0 - 3.5 * k, eave - 2.2 * k, x1 + 3.5 * k, eave + 2.4 * k, 2.2 * k), IC_SNOW, r=0, line=0.75, line_color=IC_LINE)
+    icicles(img, x0 - 1 * k, x1 + 1 * k, eave + 2.4 * k, k, step=4.6, long=5.0)
+    if rose:  # 가운데 탑: 눈송이 둥근 창
+        ry = top + 13 * k
+        rr = min(w * 0.32, 7.5 * k)
+        blob(img, [C(cx, ry, rr + 2.0 * k)], IC_FROST, r=0, line=0.8, line_color=IC_LINE)
+        blob(img, [C(cx, ry, rr)], IC_WINDOW, r=0, line=0.6, line_color=IC_LINE)
+        snowflake(img, cx, ry, rr * 0.78, w=1.0 * k, line=0)
+    else:
+        ww, wh = max(4.0, w * 0.26), max(7.0, w * 0.5)
+        wy = top + 8 * k
+        blob(img, arch(cx - ww / 2 - 1.4, wy - 1.4, cx + ww / 2 + 1.4, wy + wh + 1.2), IC_FROST, r=0, line=0.6, line_color=IC_LINE)
+        blob(img, arch(cx - ww / 2, wy, cx + ww / 2, wy + wh), IC_WINDOW, r=0, line=0.4, line_color=IC_LINE,
+             marks=[([L([(cx - ww * 0.15, wy + ww * 0.5), (cx - ww * 0.15, wy + wh * 0.55)], 0.9)], IC_FROST)])
+    sparkle(img, cx, tip - 1.0, 0.75 * k)  # 꼭대기 반짝
+
+
+def ice_wall(img, x0, x1, top, k):
+    """성벽: 얼음 블록 벽 + 위 톱니 성가퀴 (눈 모자) + 성가퀴 아래 고드름."""
+    mw, gap = 6.0 * k, 4.0 * k
+    merlons, caps = [], []
+    x = x0 + 1
+    while x + mw <= x1 + 0.5:
+        merlons.append(T((x, top - 5.5 * k), (x + mw, top - 5.5 * k), (x + mw, top + 1), (x, top + 1)))
+        caps.append(E(x - 0.8, top - 7.6 * k, x + mw + 0.8, top - 4.0 * k))
+        x += mw + gap
+    blob(img, [T((x0, top), (x1, top), (x1, 124), (x0, 124))] + merlons, IC_ICE, r=0.6, line=1.0, line_color=IC_LINE,
+         marks=[(ice_seams(x0, x1, top + 2, 122, step=9 * k), IC_SEAM),
+                ([L([(x0 + 4, top + 3.5 * k), (x1 - 4, top + 3.5 * k)], 1.0)], IC_SEAM),
+                ([L([(x0 + 6 * k, top + 18 * k), (x0 + 13 * k, top + 9 * k)], 1.6 * k),
+                  L([(x1 - 16 * k, top + 26 * k), (x1 - 10 * k, top + 18 * k)], 1.2 * k)], IC_GLINT)])
+    blob(img, caps, IC_SNOW, r=0.3, line=0.7, line_color=IC_LINE)
+    icicles(img, x0 + 3 * k, x1 - 3 * k, top + 4.2 * k, k, step=5.2, long=6.5)
+
+
+def ice_gate(img, d, k):
+    """서리 낀 얼음 아치 문: 쐐기 얼음 블록 아치 테 (꼭대기 눈송이) → 짙은 얼음 파랑 문 안. 문 안쪽 마스크를 돌려준다."""
+    x0, x1, y0 = d["x"], d["x"] + d["w"], d["y"]
+    pad = 7.5 * k
+    ax0, ax1, ay0 = x0 - pad, x1 + pad, y0 - pad
+    r = (ax1 - ax0) / 2
+    acx, acy = (ax0 + ax1) / 2, ay0 + r
+    vs = []
+    for a in (165, 135, 105, 75, 45, 15):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        vs.append(L([(acx + r * ca, acy - r * sa), (acx + (r - pad) * ca, acy - (r - pad) * sa)], 0.9))
+    vs += [L([(ax0, acy + 9 * k), (x0 - 1, acy + 9 * k)], 0.9), L([(x1 + 1, acy + 9 * k), (ax1, acy + 9 * k)], 0.9)]
+    blob(img, arch(ax0, ay0, ax1, FLOOR + 1), IC_FROST, r=0, line=1.0, line_color=IC_LINE,
+         marks=[(vs, IC_SEAM), ([L([(ax0 + 2.5 * k, acy + 6 * k), (acx - r * 0.55, ay0 + r * 0.25)], 1.6 * k)], IC_GLINT)])
+    snowflake(img, acx, ay0 + pad * 0.5, pad * 0.42, w=1.0 * k, line=0.45)
+    # 안쪽 테 → 문 안 (doorway와 같지만 외곽선은 얼음빛)
+    blob(img, arch(x0 - 2.6, y0 - 2.6, x1 + 2.6, FLOOR + 1), IC_ICE, r=0, line=0.9, line_color=IC_LINE)
+    return blob(img, arch(x0, y0, x1, FLOOR), IC_INSIDE, r=0, line=0.7, line_color=IC_LINE,
+                marks=[([E(x0 - 6, FLOOR - 8, x1 + 6, FLOOR + 8)], IC_INSIDE_FLOOR),
+                       ([E(x0 + 5, y0 + 3, x1 - 5, y0 + 20)], mix(IC_INSIDE, (0, 0, 0), 0.15))])
+
+
+def ice_sill(img, d):
+    """눈 문턱 (펫 앞에 온다) — 외곽선까지 넓힌 마스크를 돌려준다."""
+    x0, x1 = d["x"], d["x"] + d["w"]
+    m = blob(img, rrect(x0 - 7, FLOOR - 2.5, x1 + 7, FLOOR + 3.5, 2.8), IC_SNOW, r=0, line=0.9, line_color=IC_LINE,
+             marks=[([E(x0 - 8, FLOOR + 1, x1 + 8, FLOOR + 8)], IC_ICE_SHADE)])
+    return grow(m, OUTLINE * 0.9)
+
+
+def ice_snow_base(img, x0, x1, gap, k):
+    """바닥 눈 둔덕 (문 앞은 비운다)."""
+    mounds = []
+    x, i = x0, 0
+    while x <= x1:
+        if not (gap[0] <= x <= gap[1]):
+            h = (5.0 + (i % 3) * 1.8) * k
+            mounds.append(E(max(x - 9 * k, 5), 124 - h, min(x + 9 * k, FRAME - 5), 127))  # 1px 투명 여백 안
+        x += 9 * k
+        i += 1
+    blob(img, mounds, IC_SNOW, r=1.0, line=0.8, line_color=IC_LINE, marks=[([E(x0 - 12, 124, x1 + 12, 133)], IC_ICE_SHADE)])
+
+
+def draw_icecastle(stage):
+    """얼음성 한 단계 → (캔버스, 문 안쪽, 문턱)."""
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = DOORS["icecastle"][stage]
+    k = ICECASTLE_K[stage]
+
+    def X(x):
+        return 64 + (x - 64) * k
+
+    def Y(y):
+        return 122 + (y - 122) * k
+
+    towers = [(X(cx), w * k, Y(top), Y(tip), front) for cx, w, top, tip, front in ICECASTLE_TOWERS[stage]]
+    with view(scale=1.0, lift=0):
+        for i, (cx, w, top, tip, front) in enumerate(towers):
+            if not front:
+                ice_tower(img, cx, w, top, tip, k, front=False, rose=(i == 0))
+        fronts = [t for t in towers if t[4]]
+        ice_wall(img, fronts[0][0], fronts[-1][0], Y(ICECASTLE_WALL_TOP), k)
+        for cx, w, top, tip, _ in fronts:
+            ice_tower(img, cx, w, top, tip, k)
+        opening = ice_gate(img, d, k)
+        sill = ice_sill(img, d)
+        ice_snow_base(img, X(10), X(118), (d["x"] - 12 * k, d["x"] + d["w"] + 12 * k), k)
+        # 반짝이는 눈송이·별
+        for sx, sy, ss in ((10, 40, 0.8), (118, 36, 0.9), (40, 15, 0.55), (90, 14, 0.5)):
+            snowflake(img, X(sx), Y(sy), 4.2 * ss * k + 1.2, color=IC_GLINT, w=1.0, line=0.5)
+        for sx, sy, ss in ((52, 58, 0.55), (78, 52, 0.5), (16, 84, 0.5), (112, 90, 0.55)):
+            sparkle(img, X(sx), Y(sy), ss * k)
+    return img, opening, sill
+
+
 HOUSE_DRAW = {"baby": draw_house_baby, "kinder": draw_house_kinder, "child": draw_house_child,
               "teenager": draw_house_teenager, "adult": draw_house_adult}
 
@@ -1766,6 +1976,8 @@ def draw(kind="house", stage="teenager"):
         return draw_neon(stage)
     if kind == "hammock":
         return draw_hammock(stage)
+    if kind == "icecastle":
+        return draw_icecastle(stage)
     return HOUSE_DRAW[stage]()
 
 
@@ -1957,6 +2169,11 @@ def preview_neon(arts, path=PREVIEW_NEON):
     _house_rows_preview(arts, [("neon", "heumul")], path)
 
 
+def preview_icecastle(arts, path=PREVIEW_ICECASTLE):
+    """얼음성 + 눈사람."""
+    _house_rows_preview(arts, [("icecastle", "snowman")], path)
+
+
 def main():
     if sys.argv[1:] in (["castle"], ["shack"]):  # 호그와트 성·나무집만 다시 그린다
         arts = build(kinds=("castle", "shack"))
@@ -1983,6 +2200,10 @@ def main():
         preview_hammock(build(kinds=("hammock",)))
         print("ok: hammock houses")
         return
+    if sys.argv[1:] == ["icecastle"]:  # 얼음성만 다시 그린다
+        preview_icecastle(build(kinds=("icecastle",)))
+        print("ok: icecastle houses")
+        return
     if sys.argv[1:] == ["xmas"]:  # 크리스마스 벽돌집만 다시 그린다
         preview_xmas(build(kinds=("xmas",)))
         print("ok: xmas houses")
@@ -2004,7 +2225,8 @@ def main():
     preview_igloo(arts)
     preview_neon(arts)
     preview_hammock(arts)
-    print("ok: houses + haunted houses + xmas houses + castles + shacks + chargers + caves + modern houses + igloos + neon houses + hammocks")
+    preview_icecastle(arts)
+    print("ok: houses + haunted houses + xmas houses + castles + shacks + chargers + caves + modern houses + igloos + neon houses + hammocks + ice castles")
 
 
 if __name__ == "__main__":

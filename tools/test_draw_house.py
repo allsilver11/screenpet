@@ -79,7 +79,7 @@ def test_front_layer_transparent_inside_door(built):
 
 
 # ---- 단계별 집 + 귀신의 집 + 크리스마스 집 ----
-ARTS = [(kind, stage) for kind in ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon") for stage in STAGES]
+ARTS = [(kind, stage) for kind in ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon", "icecastle") for stage in STAGES]
 
 
 def _door(out, kind, stage):
@@ -136,7 +136,8 @@ def test_pet_fills_door_like_teenager(built, kind, stage):
     # 귀신의 집 문은 호박·유령(v0.7.0에 빠짐) 몸 폭(평균)에 맞춘다
     body = {"haunted": draw_house.HAUNTED_FILL, "xmas": draw_house.XMAS_FILL, "castle": draw_house.CASTLE_FILL,
             "shack": draw_house.SHACK_FILL, "charger": draw_house.CHARGER_FILL, "cave": draw_house.CAVE_FILL,
-            "modern": draw_house.MODERN_FILL, "igloo": draw_house.IGLOO_FILL, "neon": draw_house.NEON_FILL}.get(kind, {}).get(stage, 1.0)
+            "modern": draw_house.MODERN_FILL, "igloo": draw_house.IGLOO_FILL, "neon": draw_house.NEON_FILL,
+            "icecastle": draw_house.ICECASTLE_FILL}.get(kind, {}).get(stage, 1.0)
     fill = draw_house.door_pet_size(stage) * body / door["w"]
     assert abs(fill / teen_fill - 1) < 0.04, (kind, stage, fill, teen_fill)
     assert abs(door["h"] / door["w"] - teen["h"] / teen["w"]) < 0.06
@@ -171,7 +172,7 @@ def _design_cat_fill(built, stage):
 
 
 def test_kinds_include_haunted():
-    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon", "hammock")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
+    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon", "hammock", "icecastle")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
     assert set(draw_house.DOORS) == set(draw_house.KINDS)
 
 
@@ -310,7 +311,7 @@ def test_shack_is_crooked_grey_brown_wood_with_a_broken_window(built):
 
 
 def test_wizard_houses_have_no_smoke_point(built):
-    for kind in ("castle", "shack", "charger", "cave", "modern", "igloo", "neon"):
+    for kind in ("castle", "shack", "charger", "cave", "modern", "igloo", "neon", "icecastle"):
         assert "smoke" not in json.loads((built / f"{kind}_teenager.json").read_text())
 
 
@@ -413,6 +414,40 @@ def test_igloo_is_a_white_ice_block_dome(built):
         assert ice > 0.4 * len(px) and seam > 20, (stage, ice, seam, len(px))
         x0, y0, x1, y1 = art.getbbox()
         assert (x1 - x0) > 1.3 * (y1 - y0), (stage, art.getbbox())
+
+
+# ---- ❄️ 얼음성 (눈사람) ----
+@pytest.mark.parametrize("stage", STAGES)
+def test_icecastle_door_fits_the_snowman(built, stage):
+    """얼음성 문은 눈사람 몸 폭에 맞춘다 — 고양이가 보통 집 문을 채우듯 (±15 %)."""
+    door = _door(built, "icecastle", stage)
+    fill = draw_house.door_pet_size(stage) * _body_width("snowman", stage) / door["w"]
+    cat_fill = _design_cat_fill(built, stage)
+    assert abs(fill / cat_fill - 1) < 0.15, (stage, fill, cat_fill)
+
+
+def test_icecastle_is_pale_ice_with_deep_blue_spires(built):
+    """얼음성: 연하늘·하양 얼음 벽이 넓고, 더 짙은 얼음 파랑 고깔 지붕이 있으며, 위로 솟은 첨탑 (높이가 폭의 0.8배 넘게) —
+    둥근 이글루(폭 > 1.3 × 높이)와 다르다. 따뜻한 노란 불빛 창(호그와트 성)은 없다."""
+    for stage in STAGES:
+        art = Image.open(built / f"icecastle_{stage}.png").convert("RGBA")
+        px = [p for p in _rgba(art) if p[3] == 255]
+        ice = sum(1 for r, g, b, _ in px if r > 190 and g > 215 and b > 235)
+        spire = sum(1 for r, g, b, _ in px if b > 180 and b > r + 60 and g > r + 20)
+        warm = sum(1 for r, g, b, _ in px if r > 230 and 160 < g < 245 and b < 160)
+        assert ice > 0.2 * len(px) and spire > 0.12 * len(px) and warm == 0, (stage, ice, spire, warm, len(px))
+        x0, y0, x1, y1 = art.getbbox()
+        assert (y1 - y0) > 0.8 * (x1 - x0), (stage, art.getbbox())
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_white_snowman_stands_out_in_the_icecastle_gate(built, stage):
+    """하얀 눈사람이 문 안 (짙은 얼음 파랑) 에서 또렷이 보인다 — 문 안 배경은 어둡고, 눈사람 몸은 밝다."""
+    art = Image.open(built / f"icecastle_{stage}.png").convert("RGBA")
+    d = _door(built, "icecastle", stage)
+    inside = [art.getpixel((x, y)) for x in range(d["x"] + 6, d["x"] + d["w"] - 6) for y in range(d["y"] + d["w"] // 2, d["y"] + d["h"] - 10)]
+    dark = sum(1 for r, g, b, a in inside if a == 255 and r + g + b < 360 and b > r)
+    assert dark > 0.7 * len(inside), (stage, dark, len(inside))
 
 
 # ---- 💡 네온 집 (흐물이) ----
