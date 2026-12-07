@@ -121,6 +121,8 @@ pub enum HouseKind {
     Igloo,
     /// 💡 흐물이의 네온 집 (ui/house/neon_<stage> — 어두운 간판 판 위 야광 선 지붕·벽·창·별, 물결 선)
     Neon,
+    /// 🕸️ 거미인간의 거미줄 해먹 (ui/house/hammock_<stage> — 나무 기둥 둘 사이 은빛 거미줄 해먹, 펫은 json lie 자리에 누움)
+    Hammock,
 }
 
 /// 그림 시트의 동작 하나
@@ -1187,9 +1189,11 @@ mod tests {
         assert_eq!(parse_manifest(&with("igloo")).unwrap().house_kind(), HouseKind::Igloo);
         // 흐물이의 네온 집
         assert_eq!(parse_manifest(&with("neon")).unwrap().house_kind(), HouseKind::Neon);
+        // 거미인간의 거미줄 해먹
+        assert_eq!(parse_manifest(&with("hammock")).unwrap().house_kind(), HouseKind::Hammock);
     }
 
-    /// 번들 pet.json: 호박은 귀신의 집, 루돌프·산타는 크리스마스 벽돌집, 해리·헤르미온느·해그리드는 호그와트 성, 볼드모트는 나무집, 디멘터는 동굴, 무쇠인간은 충전 스테이션, 박쥐인간은 모던 하우스, 펭귄은 이글루, 흐물이는 네온 집, 나머지는 보통 집
+    /// 번들 pet.json: 호박은 귀신의 집, 루돌프·산타는 크리스마스 벽돌집, 해리·헤르미온느·해그리드는 호그와트 성, 볼드모트는 나무집, 디멘터는 동굴, 무쇠인간은 충전 스테이션, 박쥐인간은 모던 하우스, 펭귄은 이글루, 흐물이는 네온 집, 거미인간은 거미줄 해먹, 나머지는 보통 집
     #[test]
     fn bundled_pets_pick_their_house() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/pets");
@@ -1197,7 +1201,8 @@ mod tests {
                            ("rudolph", HouseKind::Xmas), ("santa", HouseKind::Xmas), ("snowman", HouseKind::Xmas),
                            ("harry", HouseKind::Castle), ("hermione", HouseKind::Castle), ("hagrid", HouseKind::Castle),
                            ("voldemort", HouseKind::Shack), ("dementor", HouseKind::Cave),
-                           ("musoe", HouseKind::Charger), ("bat", HouseKind::Modern), ("penguin", HouseKind::Igloo), ("heumul", HouseKind::Neon)] {
+                           ("musoe", HouseKind::Charger), ("bat", HouseKind::Modern), ("penguin", HouseKind::Igloo), ("heumul", HouseKind::Neon),
+                           ("spider", HouseKind::Hammock)] {
             let json = std::fs::read_to_string(dir.join(id).join("pet.json")).unwrap_or_else(|e| panic!("{id}: {e}"));
             assert_eq!(parse_manifest(&json).unwrap().house_kind(), kind, "{id}");
         }

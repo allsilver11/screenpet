@@ -171,7 +171,7 @@ def _design_cat_fill(built, stage):
 
 
 def test_kinds_include_haunted():
-    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
+    assert draw_house.KINDS == ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon", "hammock")  # 벌통은 꿀벌과 함께 v0.5.5에서 빠졌다
     assert set(draw_house.DOORS) == set(draw_house.KINDS)
 
 
@@ -437,3 +437,92 @@ def test_neon_house_is_glowing_tubes_on_a_dark_board(built):
         green = sum(1 for r, g, b, _ in px if g > 230 and r < 170 and b < 190)
         assert board > 0.3 * len(px), (stage, board, len(px))
         assert min(pink, cyan, yellow, green) > 8, (stage, pink, cyan, yellow, green)
+
+
+# ---- 🕸️ 거미줄 해먹 (거미인간) — 문 대신 해먹: 펫은 json "lie" 자리에 누워(회전) 보인다 ----
+def _lie(out, stage):
+    return json.loads((out / f"hammock_{stage}.json").read_text())["lie"]
+
+
+def _lying_spider(out, stage, clip=True):
+    """앱처럼 거미인간 sit_front를 해먹 lie 자리에 눕힌 128 레이어."""
+    size = draw_house.door_pet_size(stage, draw_house.body_scale("spider", stage))
+    return draw_house.pet_lying(draw_house.sit_frame("spider", stage), _lie(out, stage), _door(out, "hammock", stage), size, clip=clip)
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_hammock_files_door_and_lie_point(built, stage):
+    """해먹도 단계마다 그림·앞 레이어·json — 문 사각형은 바닥(122)에 닿고 (백엔드는 문 가운데 x만 씀),
+    lie는 문 안의 누울 자리 {x, y}와 비스듬히 누운 각도 (CSS 시계 방향 도, 머리가 왼쪽 위로)."""
+    for out in (built, ROOT / "ui" / "house"):
+        for name in (f"hammock_{stage}.png", f"hammock_{stage}_front.png"):
+            im = Image.open(out / name)
+            assert im.size == (FRAME, FRAME) and im.mode == "RGBA", name
+    art = Image.open(built / f"hammock_{stage}.png")
+    assert art.getpixel((0, 0))[3] == 0
+    x0, y0, x1, y1 = art.getchannel("A").getbbox()
+    assert x0 >= 1 and y0 >= 1 and x1 <= FRAME - 1 and 121 <= y1 <= FRAME
+    door = _door(built, "hammock", stage)
+    assert door["x"] >= 1 and door["y"] >= 1 and door["x"] + door["w"] <= FRAME - 1 and door["y"] + door["h"] == 122
+    assert abs(door["x"] + door["w"] / 2 - 64) < 8
+    lie = _lie(built, stage)
+    assert set(lie) == {"x", "y", "angle"}
+    assert door["x"] < lie["x"] < door["x"] + door["w"] and door["y"] < lie["y"] < 122
+    assert -95 < lie["angle"] < -60, lie
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_spider_lies_in_the_hammock_without_clipping(built, stage):
+    """누운 거미인간은 옆으로 길고 (폭 > 1.2 × 높이 — 아기는 머리가 커서 덜 길다), 문 사각형(앱의 잘라내기) 안에 통째로 든다."""
+    whole = _lying_spider(built, stage, clip=False)
+    x0, y0, x1, y1 = whole.getchannel("A").getbbox()
+    assert (x1 - x0) > 1.2 * (y1 - y0), (stage, (x0, y0, x1, y1))
+    door = _door(built, "hammock", stage)
+    assert door["x"] <= x0 and x1 <= door["x"] + door["w"] and door["y"] <= y0 and y1 <= door["y"] + door["h"], (stage, (x0, y0, x1, y1), door)
+    clipped = _lying_spider(built, stage)
+    assert clipped.tobytes() == whole.tobytes()
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_hammock_front_web_wraps_the_body_but_not_the_face(built, stage):
+    """앞 레이어 거미줄이 누운 몸 아래쪽을 가로질러 덮고 (해먹 안에 누운 것처럼), 위쪽 (얼굴) 은 거의 열려 있다."""
+    pet = _lying_spider(built, stage).getchannel("A")
+    front = Image.open(built / f"hammock_{stage}_front.png").getchannel("A")
+    x0, y0, x1, y1 = pet.getbbox()
+    mid = (y0 + y1) / 2
+    top = [(x, y) for y in range(y0, round(mid)) for x in range(x0, x1) if pet.getpixel((x, y)) > 128]
+    low = [(x, y) for y in range(round(mid), y1) for x in range(x0, x1) if pet.getpixel((x, y)) > 128]
+    cover = lambda pts: sum(1 for p in pts if front.getpixel(p) > 128) / len(pts)
+    assert cover(top) < 0.12, (stage, cover(top))
+    assert 0.15 < cover(low) < 0.85, (stage, cover(low))
+
+
+def test_hammock_is_a_silvery_web_slung_between_two_anchors(built):
+    """은빛 거미줄 (밝고 살짝 푸른 은회색 실·그물) 이 넉넉하고, 양 끝 기둥이 바닥까지 서 있으며, 해먹 가운데가 아래로 처진다."""
+    for stage in STAGES:
+        art = Image.open(built / f"hammock_{stage}.png").convert("RGBA")
+        px = [p for p in _rgba(art) if p[3] > 200]
+        silver = sum(1 for r, g, b, _ in px if min(r, g, b) > 150 and b >= r and max(r, g, b) - min(r, g, b) < 45)
+        assert silver > 0.15 * len(px), (stage, silver, len(px))
+        a = art.getchannel("A")
+        x0, _, x1, _ = a.getbbox()
+        # 양 끝 기둥: 바닥 근처와 해먹 높이 모두 불투명
+        for xs in (range(x0, x0 + 12), range(x1 - 12, x1)):
+            for y in (FRAME - 12, 70):
+                assert any(a.getpixel((x, y)) > 200 for x in xs), (stage, xs, y)
+        # 처짐: 해먹 아래 끝은 가운데가 기둥 근처보다 한참 낮다
+        bottom = lambda x: max(y for y in range(30, FRAME - 16) if a.getpixel((x, y)) > 128)
+        assert bottom(64) > bottom(x0 + 18) + 10 or bottom(64) > 90, stage
+
+
+def test_baby_hammock_spider_is_readable(built):
+    """아기 해먹 (화면 128 × 0.55 ≈ 70 px) 에서도 누운 거미인간이 넉넉히 보인다 — 화면 폭의 1/4 넘게, 빨간 옷이 또렷이."""
+    art, front = (Image.open(built / f"hammock_baby{s}.png").convert("RGBA") for s in ("", "_front"))
+    pet = _lying_spider(built, "baby")
+    comp = art.copy()
+    comp.alpha_composite(pet)
+    comp.alpha_composite(front)
+    x0, _, x1, _ = pet.getbbox()
+    assert (x1 - x0) * draw_house.HOUSE_SCALE["baby"] > 70 / 4
+    red = sum(1 for r, g, b, a in _rgba(comp) if a == 255 and r > 180 and g < 90 and b < 90)
+    assert red > 80, red

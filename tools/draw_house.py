@@ -1,8 +1,9 @@
 """카와이 펫 집 — draw_pets.py 엔진(슈퍼샘플 마스크·melt·외곽선·paint)으로 그린 128px 집, 단계마다 하나씩
 + 호박의 귀신의 집 + 루돌프·산타의 크리스마스 벽돌집 + 해리·헤르미온느·해그리드의 호그와트 성 + 볼드모트의 쓰러져 가는 나무집
-+ 무쇠인간의 충전 스테이션 + 디멘터의 돌 동굴 + 박쥐인간의 검은 모던 하우스 + 펭귄의 이글루 + 흐물이의 네온 집 (pet.json "house").
++ 무쇠인간의 충전 스테이션 + 디멘터의 돌 동굴 + 박쥐인간의 검은 모던 하우스 + 펭귄의 이글루 + 흐물이의 네온 집
++ 거미인간의 거미줄 해먹 (펫이 json "lie" 자리에 누움) (pet.json "house").
 
-    python tools/draw_house.py  → ui/house/{house,haunted,xmas,castle,shack,charger,cave,modern,igloo,neon}_<stage>{.png,_front.png,.json} + ui/house/xmas_smoke.png
+    python tools/draw_house.py  → ui/house/{house,haunted,xmas,castle,shack,charger,cave,modern,igloo,neon,hammock}_<stage>{.png,_front.png,.json} + ui/house/xmas_smoke.png
                                   + ui/house/{house.png, house_front.png, house.json} (teenager 집 별칭)
                                   + tools/preview/house.png (teenager 집), tools/preview/houses.png (모든 단계 × 집)
                                   + tools/preview/haunted.png (모든 단계 × 귀신의 집 + 호박)
@@ -11,8 +12,9 @@
                                   + tools/preview/shack_house.png (모든 단계 × 나무집 + 볼드모트·디멘터)
                                   + tools/preview/{charger,cave,modern}_house.png (모든 단계 × 충전 스테이션 + 무쇠인간 / 동굴 + 디멘터 / 모던 하우스 + 박쥐인간)
                                   + tools/preview/igloo_house.png (모든 단계 × 이글루 + 펭귄), tools/preview/neon_house.png (네온 집 + 흐물이)
+                                  + tools/preview/hammock_house.png (모든 단계 × 거미줄 해먹 + 누운 거미인간)
     python tools/draw_house.py xmas → 크리스마스 벽돌집만 · castle (또는 shack) → 호그와트 성·나무집만
-                                  · charger (또는 cave, modern) → 충전 스테이션·동굴·모던 하우스만 · igloo → 이글루만 · neon → 네온 집만
+                                  · charger (또는 cave, modern) → 충전 스테이션·동굴·모던 하우스만 · igloo → 이글루만 · neon → 네온 집만 · hammock → 거미줄 해먹만
 
 앱의 겹치기 순서: <art>.png → 문 사각형(<art>.json "door")으로 잘라낸 펫 → <art>_front.png
 <art>_front.png는 펫 앞에 와야 하는 부분(문틀·아치 위 벽 모서리·문턱)만 담고, 문 안쪽은 투명하다.
@@ -47,6 +49,7 @@ PREVIEW_CAVE = ROOT / "tools" / "preview" / "cave_house.png"
 PREVIEW_IGLOO = ROOT / "tools" / "preview" / "igloo_house.png"
 PREVIEW_NEON = ROOT / "tools" / "preview" / "neon_house.png"
 PREVIEW_MODERN = ROOT / "tools" / "preview" / "modern_house.png"
+PREVIEW_HAMMOCK = ROOT / "tools" / "preview" / "hammock_house.png"
 
 # 단계별 하우스 창 배율 (src-tauri/src/house.rs house_scale, ui/house.js HOUSE_SCALE와 같다)
 HOUSE_SCALE = {"baby": 0.55, "kinder": 0.68, "child": 0.82, "teenager": 1.0, "adult": 1.12}
@@ -55,7 +58,7 @@ DOOR_PET = (52 - 2) / 0.7
 # 문간 펫 발 숨김: 문 바닥 아래로 SILL_HIDE + 스프라이트 × FEET_PAD (ui/house.js와 같다)
 SILL_HIDE = 6
 FEET_PAD = 0.1
-KINDS = ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon")
+KINDS = ("house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon", "hammock")
 
 # ---- 색 ----
 WALL = (255, 238, 212)
@@ -1442,6 +1445,141 @@ def draw_modern(stage):
     return img, opening, sill
 
 
+# =====================================================================
+# 🕸️ 거미줄 해먹 — 거미인간의 집 (pet.json "house": "hammock"). 나무 기둥 둘 사이에 은빛 거미줄을 엮어 걸친 해먹.
+# 문 대신 해먹이라 펫은 json "lie" {x, y, angle} 자리에 비스듬히 누워 보인다 (ui/house.js가 sit_front를 돌려 눕힘).
+# 해먹 뒤쪽 그물은 펫 뒤(그림), 앞쪽 그물 (테두리 아래 실 + 반투명 은빛) 은 앞 레이어로 펫 몸 아래쪽을 덮는다.
+# 문 사각형은 누운 펫이 통째로 드는 넓은 칸 (바닥 122, 가운데 x는 집 가운데 — 백엔드는 가운데 x만 씀).
+# =====================================================================
+W_SILK = (242, 244, 252)
+W_SILK_SHADE = (212, 218, 234)
+W_SILK_LINE = (118, 126, 156)
+W_POST = (150, 108, 82)
+W_POST_LIGHT = mix(W_POST, WHITE, 0.3)
+W_POST_DARK = mix(W_POST, LINE, 0.35)
+W_SHADOW = (150, 170, 140)
+
+# 해먹 크기 배율 (teenager 1.0) — 문간 스프라이트 크기 (STAGE_SCALE / HOUSE_SCALE) 를 따라감
+HAMMOCK_K = {s: round(STAGE_SCALE[s] / HOUSE_SCALE[s] / (STAGE_SCALE["teenager"] / HOUSE_SCALE["teenager"]), 3) for s in STAGES}
+# 문 사각형 (누운 펫이 통째로 드는 칸): 가운데 64, 바닥 FLOOR
+DOORS["hammock"] = {s: _door(64, round(88 * HAMMOCK_K[s]), round(84 * HAMMOCK_K[s])) for s in STAGES}
+# 단계 → 누울 자리 {x, y (그림 좌표 가운데), angle (CSS rotate 도 — 음수: 머리가 왼쪽 위)} — draw_hammock이 채운다
+HAMMOCK_LIE = {}
+# 잠잘 땐 (sleep — 웅크린 옆모습 + zzz) 돌리지 않고 스프라이트 한 변의 이만큼 위로 올려 해먹 안에 웅크림 (ui/house.js NAP_LIFT와 같음)
+HAMMOCK_NAP_LIFT = 0.12
+# 단계 → 앞 레이어 (슈퍼샘플 캔버스) — draw_hammock이 채우고 build가 쓴다
+HAMMOCK_FRONT = {}
+
+
+def sag(p0, p1, depth, n=24):
+    """두 점 사이로 depth만큼 아래로 처진 줄 (포물선) 점 목록."""
+    return [(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t + depth * 4 * t * (1 - t))
+            for t in (i / n for i in range(n + 1))]
+
+
+def silk(img, lines, w=1.1):
+    """은빛 거미줄 실 (얇은 회청 외곽선 + 하얀 실)."""
+    blob(img, [L(p, w) for p in lines], W_SILK, r=0, line=0.45, line_color=W_SILK_LINE)
+
+
+def veil(img, pts, alpha):
+    """반투명 은빛 그물 바탕 (pts 다각형, alpha 0–1)."""
+    mask = aa(shapes([T(*pts)])).point(lambda v: int(v * alpha))
+    img.paste(Image.new("RGBA", (S, S), W_SILK_SHADE + (255,)), (0, 0), mask)
+
+
+def web_post(img, x, top, k):
+    """해먹을 거는 나무 기둥: 둥근 머리 + 나뭇결 + 꼭대기에 감긴 거미줄."""
+    w = 3.4 * k
+    blob(img, [T((x - w, top + 2), (x + w, top + 2), (x + w * 1.15, 124), (x - w * 1.15, 124)), C(x, top + 2, w * 1.05)], W_POST,
+         r=0, line=1.0, marks=[([L([(x - w * 0.4, top + 4), (x - w * 0.45, 121)], 1.0 * k)], W_POST_LIGHT),
+                               ([L([(x + w * 0.45, top + 12), (x + w * 0.5, top + 20)], 0.8 * k),
+                                 L([(x + w * 0.3, top + 30), (x + w * 0.4, top + 40)], 0.8 * k)], W_POST_DARK)])
+    silk(img, [[(x - w * 1.1, top + 5 + 2.2 * i), (x + w * 1.1, top + 7.5 + 2.2 * i)] for i in range(3)], 0.8)
+
+
+def orb_web(img, x, y, r, a0, a1):
+    """기둥 구석의 작은 둥근 거미줄 (부채꼴 a0–a1도): 바퀴살 + 동심 줄."""
+    angs = [a0 + (a1 - a0) * i / 4 for i in range(5)]
+    spokes = [[(x, y), (x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a)))] for a in angs]
+    rings = [[(x + r * f * math.cos(math.radians(a)), y + r * f * math.sin(math.radians(a))) for a in angs] for f in (0.4, 0.7, 1.0)]
+    silk(img, spokes + rings, 0.7)
+
+
+def draw_hammock(stage):
+    """거미줄 해먹 한 단계 → (캔버스, 문 안쪽, 문턱). 앞 레이어는 HAMMOCK_FRONT[stage], 누울 자리는 HAMMOCK_LIE[stage]에 둔다."""
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    front = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    k = HAMMOCK_K[stage]
+    cx = 64
+    px0, px1 = cx - 46 * k, cx + 46 * k  # 기둥
+    top = 124 - 72 * k  # 기둥 꼭대기
+    e0, e1 = (cx - 33 * k, top + 16 * k), (cx + 33 * k, top + 16 * k)  # 해먹 양 끝 (줄이 모이는 곳)
+    back_d, rim_d, bottom_d = 10 * k, 22 * k, 30 * k  # 뒤 테두리 · 앞 테두리 · 바닥의 처짐
+    with view(scale=1.0, lift=0):
+        # 해먹 밑 그림자 + 기둥 + 구석 거미줄 + 기둥 발치 풀
+        paint(img, aa(shapes([E(cx - 30 * k, 119, cx + 30 * k, 125)])), W_SHADOW)
+        for x in (px0, px1):
+            web_post(img, x, top, k)
+        grass_row(img, [tuft(px0 - 2, 125, 6 * k, -1), tuft(px0 + 6 * k, 125, 5 * k, 1),
+                        tuft(px1 - 6 * k, 125, 5 * k, -1), tuft(px1 + 2, 125, 6 * k, 1)])
+        # 기둥 꼭대기 → 해먹 끝으로 모이는 매단 줄 (부채꼴 셋)
+        silk(img, [[(pxx, top + 4 + dy), ex] for pxx, ex in ((px0, e0), (px1, e1)) for dy in (0, 3.5 * k, 7 * k)], 1.0)
+        # 뒤 그물: 뒤 테두리 ~ 바닥 (반투명 바탕 + 처진 줄 + 가로지르는 살)
+        back_rim, rim, bottom = sag(e0, e1, back_d), sag(e0, e1, rim_d), sag(e0, e1, bottom_d)
+        n = len(rim) - 1
+        veil(img, back_rim + bottom[::-1], 0.55)
+        silk(img, [sag(e0, e1, d) for d in (back_d, (back_d + rim_d) / 2)] + [[back_rim[i], bottom[i]] for i in range(3, n - 2, 3)], 0.9)
+        # 앞 그물: 앞 테두리 ~ 바닥 (펫 앞) — 반투명 바탕 + 처진 줄 + 살 + 굵은 테두리 실 + 양 끝 매듭
+        veil(front, rim + bottom[::-1], 0.3)
+        silk(front, [sag(e0, e1, d) for d in ((rim_d + bottom_d) / 2, bottom_d)] + [[rim[i], bottom[i]] for i in range(2, n - 1, 3)], 0.9)
+        silk(front, [rim], 1.6)
+        for ex in (e0, e1):
+            blob(front, [C(ex[0], ex[1], 2.2 * k)], W_SILK, r=0, line=0.6, line_color=W_SILK_LINE)
+    img.alpha_composite(front)
+    HAMMOCK_FRONT[stage] = front
+    HAMMOCK_LIE[stage] = {"x": cx, "y": round(top + 16 * k + rim_d * 0.3, 1), "angle": -70}
+    return img, Image.new("L", (S, S), 255), Image.new("L", (S, S), 0)
+
+
+def pet_lying(pet, lie, door, size, clip=True):
+    """앱과 같은 방식으로 누운 펫: 프레임을 size로 줄여 lie 각도만큼 돌리고 가운데를 lie {x, y}에 놓은 128 레이어 (clip: 문 사각형으로 자름).
+    CSS rotate(angle)는 시계 방향 — PIL rotate는 반시계라 -angle."""
+    size = round(size)
+    small = pet.resize((size, size), Image.LANCZOS).rotate(-lie["angle"], resample=Image.BICUBIC, expand=True)
+    layer = Image.new("RGBA", (FRAME, FRAME), (0, 0, 0, 0))
+    layer.paste(small, (round(lie["x"] - small.width / 2), round(lie["y"] - small.height / 2)), small)
+    if clip:
+        mask = Image.new("L", (FRAME, FRAME), 0)
+        mask.paste(255, (door["x"], door["y"], door["x"] + door["w"], door["y"] + door["h"]))
+        layer.putalpha(ImageChops.multiply(layer.getchannel("A"), mask))
+    return layer
+
+
+def preview_hammock(arts, path=None):
+    """거미줄 해먹 + 누운 거미인간 (단계마다 앱 크기 2배, 위: 흰 배경 / 아래: 어두운 배경)."""
+    path = path or PREVIEW_HAMMOCK
+    big = 2
+    cell = round(FRAME * max(HOUSE_SCALE.values()) * big) + 12
+    out = Image.new("RGBA", (16 + len(STAGES) * cell, 16 + 2 * cell), (200, 200, 200, 255))
+    for c, stage in enumerate(STAGES):
+        side = round(FRAME * HOUSE_SCALE[stage] * big)
+        art, front = arts["hammock", stage]
+        comp = art.copy()
+        pet = sit_frame("spider", stage)
+        if pet is not None:
+            size = door_pet_size(stage, body_scale("spider", stage))
+            comp.alpha_composite(pet_lying(pet, HAMMOCK_LIE[stage], DOORS["hammock"][stage], size))
+        comp.alpha_composite(front)
+        comp = comp.resize((side, side), Image.LANCZOS)
+        for b, bg in enumerate([(255, 255, 255), (40, 44, 52)]):
+            tile = Image.new("RGBA", (side, side), bg + (255,))
+            tile.alpha_composite(comp)
+            out.paste(tile, (16 + c * cell + (cell - 12 - side) // 2, 16 + b * cell + (cell - 12 - side)))
+    path.parent.mkdir(exist_ok=True)
+    out.convert("RGB").save(path)
+
+
 XMAS_SMOKE = {}  # 단계 → 굴뚝 입구 (그림 좌표) — draw_xmas가 채운다
 
 
@@ -1626,6 +1764,8 @@ def draw(kind="house", stage="teenager"):
         return draw_igloo(stage)
     if kind == "neon":
         return draw_neon(stage)
+    if kind == "hammock":
+        return draw_hammock(stage)
     return HOUSE_DRAW[stage]()
 
 
@@ -1673,13 +1813,15 @@ def build(out_dir=OUT_DIR, kinds=KINDS):
             door = DOORS[kind][stage]
             img, opening, sill = draw(kind, stage)
             art = finish(img)
-            front = finish(front_layer(img, opening, sill, door))
+            front = finish(HAMMOCK_FRONT[stage] if kind == "hammock" else front_layer(img, opening, sill, door))
             name = f"{kind}_{stage}"
             art.save(out_dir / f"{name}.png")
             front.save(out_dir / f"{name}_front.png")
             meta = {"door": door}
             if kind == "xmas":  # 굴뚝 연기 자리 (ui/house.js가 xmas_smoke.png를 피워 올린다)
                 meta["smoke"] = {"x": round(XMAS_SMOKE[stage][0], 1), "y": round(XMAS_SMOKE[stage][1], 1)}
+            if kind == "hammock":  # 누울 자리 (ui/house.js가 펫을 여기로 옮겨 눕힌다)
+                meta["lie"] = HAMMOCK_LIE[stage]
             (out_dir / f"{name}.json").write_text(json.dumps(meta, indent=2) + "\n")
             arts[kind, stage] = (art, front)
     if "xmas" in kinds:
@@ -1837,6 +1979,10 @@ def main():
         preview_neon(build(kinds=("neon",)))
         print("ok: neon houses")
         return
+    if sys.argv[1:] == ["hammock"]:  # 거미줄 해먹만 다시 그린다
+        preview_hammock(build(kinds=("hammock",)))
+        print("ok: hammock houses")
+        return
     if sys.argv[1:] == ["xmas"]:  # 크리스마스 벽돌집만 다시 그린다
         preview_xmas(build(kinds=("xmas",)))
         print("ok: xmas houses")
@@ -1857,7 +2003,8 @@ def main():
     preview_modern(arts)
     preview_igloo(arts)
     preview_neon(arts)
-    print("ok: houses + haunted houses + xmas houses + castles + shacks + chargers + caves + modern houses + igloos + neon houses")
+    preview_hammock(arts)
+    print("ok: houses + haunted houses + xmas houses + castles + shacks + chargers + caves + modern houses + igloos + neon houses + hammocks")
 
 
 if __name__ == "__main__":

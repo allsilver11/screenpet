@@ -2,6 +2,7 @@
 
 최대 3마리, 같은 종류도 됨. 펫마다 따로 자라고 따로 놀러 감. 하우스·숨기기·집중은 모두 한 번에.
 "집에 와"는 펫마다 + 모두. 소스를 읽어 메뉴 항목과 전체 적용 길이 있는지 봄 (창은 Windows·macOS에서만 실제로 확인됨).
+하우스 창 house.js 소스 확인도 여기 둠 (🕸️ 해먹에 눕히기 — ui/house.js는 그림 테스트가 아니라 코드).
 """
 import json
 from pathlib import Path
@@ -352,3 +353,9 @@ def test_each_pet_has_its_own_house_window_and_drag_merges():
     assert '"🏘️ 집 따로 짓기"' in tray and "SPLIT_HOUSE_ID => send(app, Input::SplitHouses)" in tray
     js = (ROOT / "ui" / "house.js").read_text(encoding="utf-8")
     assert "house.home_stage" in js and "house.kind" in js
+
+
+def test_house_js_lays_the_pet_down_in_the_hammock():
+    """🕸️ house.js: hammock 종류를 알고, 그림 json의 lie가 있으면 문간 펫을 그 자리로 옮겨 눕힌다 (rotate)."""
+    js = (ROOT / "ui" / "house.js").read_text(encoding="utf-8")
+    assert '"hammock"' in js and "meta.lie" in js and "rotate(" in js

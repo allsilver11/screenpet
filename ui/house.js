@@ -7,8 +7,9 @@
 // 집 크기는 백엔드가 곧이어 house-state로 바꿈 — 새 그림을 미리 받아 두었다가 한 번에 바꿔 깜빡이지 않음).
 // 집은 동물의 단계에 맞는 그림(house/<kind>_<stage>.png — pet.json house: 보통 house, 호박 haunted,
 // 루돌프·산타 xmas — 굴뚝에서 연기가 피어오름, 해리·헤르미온느·해그리드 castle 호그와트 성, 볼드모트 shack 쓰러져 가는 나무집,
-// 디멘터 cave 돌 동굴, 무쇠인간 charger 충전 스테이션, 박쥐인간 modern 검은 모던 하우스, 펭귄 igloo 이글루, 흐물이 neon 네온 집)을
+// 디멘터 cave 돌 동굴, 무쇠인간 charger 충전 스테이션, 박쥐인간 modern 검은 모던 하우스, 펭귄 igloo 이글루, 흐물이 neon 네온 집, 거미인간 hammock 거미줄 해먹)을
 // 128 × HOUSE_SCALE[stage] 크기로 창 오른쪽 아래에 그림 (창 크기는 src-tauri/src/house.rs가 같은 배율로 맞춤).
+// 그림 json에 lie {x, y, angle}이 있으면 (해먹) 문간 동물을 그 자리로 옮겨 비스듬히 눕히고 살살 흔듦 — 잠잘 땐 돌리지 않고 웅크림.
 const { invoke } = window.__TAURI__.core;
 // 전역 event.listen은 손님 창 앞으로 보낸 pet-render까지 받음 — 이 창 앞으로 온 것만 들음
 const here = window.__TAURI__.webviewWindow.getCurrentWebviewWindow();
@@ -40,9 +41,16 @@ const FEET_PAD_RATIO = 0.1;
 // 문턱 뒤로 발을 숨기는 깊이 (그림 px, tools/draw_house.py SILL_HIDE와 같은 6)
 const SILL_HIDE = 6;
 
-// 지금 그림 이름 (house_<stage> | haunted_<stage> | xmas_<stage> | castle_<stage> | shack_<stage> | charger_<stage> | cave_<stage> | modern_<stage> | igloo_<stage> | neon_<stage>)과 그 문 사각형 (그림 좌표)
+// 지금 그림 이름 (house_<stage> | haunted_<stage> | xmas_<stage> | castle_<stage> | shack_<stage> | charger_<stage> | cave_<stage> | modern_<stage> | igloo_<stage> | neon_<stage> | hammock_<stage>)과 그 문 사각형 (그림 좌표)
 let art = null;
 let door = { x: 30, y: 60, w: 52, h: 62 };
+// 누울 자리 (그림 json lie — 해먹만): { x, y: 스프라이트 가운데 (그림 좌표), angle: CSS 회전 도 } 또는 null
+let lie = null;
+// 해먹에서 잘 땐 돌리지 않고 스프라이트 한 변의 이만큼 위로 (tools/draw_house.py HAMMOCK_NAP_LIFT와 같음)
+const NAP_LIFT = 0.12;
+// 해먹 흔들림: 기울기 ±SWAY_DEG도, 한 번 오가는 데 SWAY_MS
+const SWAY_DEG = 2.5;
+const SWAY_MS = 4000;
 let house = { pet: null, stage: "teenager", scale: 1, hungry: false, housed: false, kind: null, home_stage: null };
 let manifest = null;
 let display = 64;
@@ -72,7 +80,7 @@ function houseScale() {
 }
 
 // 집 종류를 고르는 기준 (src-tauri/src/house.rs house_kind, core manifest house_kind와 같음)
-const HOUSE_KINDS = new Set(["house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon"]);
+const HOUSE_KINDS = new Set(["house", "haunted", "xmas", "castle", "shack", "charger", "cave", "modern", "igloo", "neon", "hammock"]);
 
 // pet.json house가 있으면 그 집, 없으면 보통 집
 function houseKind(m) {
@@ -152,12 +160,14 @@ async function loadArt(name, seq) {
   if (`${dir}/${name}` === art) return;
   let d = null;
   let puff = null;
+  let bed = null;
   const read = async (from) => {
     const meta = await (await fetch(`${from}/${name}.json`)).json();
     // 그림을 먼저 받아 풀어 둠 — 없는 그림을 바로 끼우면 집이 잠깐 비어 보임
     await Promise.all([decodeSheet(`${from}/${name}.png`), decodeSheet(`${from}/${name}_front.png`)]);
     d = meta.door;
     puff = meta.smoke ?? null;
+    bed = meta.lie ?? null;
   };
   try {
     await read(dir);
@@ -172,6 +182,7 @@ async function loadArt(name, seq) {
   art = `${dir}/${name}`;
   door = d;
   smoke = puff;
+  lie = bed;
   houseEl.style.backgroundImage = `url(${dir}/${name}.png)`;
   frontEl.src = `${dir}/${name}_front.png`;
   placeHouse();
@@ -184,7 +195,7 @@ function sizePet() {
   display = Math.round(DOOR_PET * house.scale);
   petEl.style.width = display + "px";
   const sunk = -(SILL_HIDE * houseScale() + display * FEET_PAD_RATIO);
-  petEl.style.bottom = sunk + "px";
+  petEl.style.bottom = lie ? "auto" : sunk + "px";
   const k = display / manifest.frame_size;
   petEl.style.backgroundImage = `url(${sheet.url})`;
   petEl.style.backgroundSize = `${sheet.img.width * k}px ${sheet.img.height * k}px`;
@@ -236,8 +247,26 @@ function draw(now) {
     const spec = a[anim] ?? a.sit_front ?? a.idle;
     const f = frameIndex(spec, now - animStart);
     writeDoorPet("backgroundPosition", `${-f * display}px ${-spec.row * display}px`);
+    placeLying(anim, now);
   }
   requestAnimationFrame(draw);
+}
+
+// 해먹(lie)이면 문간 동물을 누울 자리로 옮겨 눕히고 살살 흔듦 (잠잘 땐 돌리지 않고 조금 올려 웅크림). 아니면 문 가운데 바닥 (CSS 기본)
+function placeLying(anim, now) {
+  if (!lie) {
+    writeDoorPet("left", "");
+    writeDoorPet("top", "");
+    writeDoorPet("transform", "");
+    return;
+  }
+  const k = houseScale();
+  const nap = anim === "sleep";
+  const sway = Math.sin((now / SWAY_MS) * 2 * Math.PI) * SWAY_DEG * (nap ? 0.5 : 1);
+  const y = (lie.y - door.y) * k - (nap ? display * NAP_LIFT : 0);
+  writeDoorPet("left", `${((lie.x - door.x) * k).toFixed(1)}px`);
+  writeDoorPet("top", `${y.toFixed(1)}px`);
+  writeDoorPet("transform", `translate(-50%, -50%) rotate(${((nap ? 0 : lie.angle) + sway).toFixed(2)}deg)`);
 }
 
 const listeningState = listen("house-state", (e) => {
