@@ -115,7 +115,7 @@ def test_princess_speech_defaults_and_help_lines():
     assert 'iceprincess: ["' in MAIN and "redprincess" not in MAIN and "hug_time" not in MAIN
     help_html = (UI / "help.html").read_text(encoding="utf-8")
     ice = next(li for li in help_html.split("<li>") if li.startswith("❄️ 얼음공주"))
-    assert all(w in ice for w in ("티아라", "지팡이", "눈꽃", "얼음", "빙수")) and ice.rstrip().endswith("요.</li>")
+    assert all(w in ice for w in ("티아라", "지팡이", "눈꽃", "얼음", "빙수", "눈사람", "눈구름")) and ice.rstrip().endswith("요.</li>")
     assert "빨간머리공주" not in help_html
 
 

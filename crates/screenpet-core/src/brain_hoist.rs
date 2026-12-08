@@ -65,6 +65,8 @@ pub struct PetSpot {
     pub pal: bool,
     /// 보는 쪽 (±1 — 😜 말썽이가 등 뒤로 몰래 다가감, brain_rascal.rs)
     pub facing: f64,
+    /// ⛄ 눈구름을 기다리는 눈사람 (❄️ 얼음공주가 머리 위에 눈을 내려 줌, brain_iceprincess.rs)
+    pub snowy: bool,
 }
 
 /// 들어 올린 뒤 할 일
@@ -158,7 +160,7 @@ impl Pet {
 
     /// 🙆 다른 흐물이에게 보이는 이 동물
     pub fn pet_spot(&self) -> PetSpot {
-        PetSpot { key: self.social_key, x: self.body.x, y: self.body.y, owner: self.standing.map(|s| s.owner), size: self.cfg.size, liftable: self.lift_ok(), guest: self.guest.is_some(), carrying: self.carried_object().is_some(), reading: self.is_reading(), pal: matches!(self.hogwarts(), Some(crate::wizard::Hogwarts::Harry | crate::wizard::Hogwarts::Hermione)), facing: self.facing }
+        PetSpot { key: self.social_key, x: self.body.x, y: self.body.y, owner: self.standing.map(|s| s.owner), size: self.cfg.size, liftable: self.lift_ok(), guest: self.guest.is_some(), carrying: self.carried_object().is_some(), reading: self.is_reading(), pal: matches!(self.hogwarts(), Some(crate::wizard::Hogwarts::Harry | crate::wizard::Hogwarts::Hermione)), facing: self.facing, snowy: self.waits_for_snow() }
     }
 
     /// 🙆 데려갈 수 있는 끝 (앱이 매 틱 — 손님 흐물이에게만, 그 끝의 친구가 새 버전이고 이 화면 주인의 동물이 놀러 갈 수 있을 때)

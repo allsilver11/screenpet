@@ -3,6 +3,7 @@
 //! pet.json `snow_cloud`가 있는 동물은 몇 분에 한 번, 쉬는 박자에 머리 위로 작은 구름을 불러 10~20초 눈을 맞으며 행복하게 올려다봄
 //! 달력·날씨 토글과 상관없음. 구름 그림은 웹뷰가 `render.cloud` 동안 머리 위에 띄움 — 창과 함께 움직임
 //! 집 안·잡힌 동안·떠나는 길·커서에 매달린 동안엔 없음
+//! ❄️ 얼음공주가 곁에서 지팡이를 휘두르면 기다리던 중이어도 바로 뜸 (call_snow_cloud — brain_iceprincess.rs sync_ice가 부름)
 
 use super::*;
 
@@ -72,6 +73,27 @@ impl Pet {
             self.gaze_up = true;
             self.state = State::Idle { remaining: behavior::range(&mut self.rng, CLOUD_LOOK_SECS), look: true };
         }
+    }
+
+    /// ❄️ 얼음공주 지팡이로 지금 머리 위에 눈구름을 띄움 (눈구름이 있는 동물만, 숨은 때·이미 떠 있으면 안 함): 쉬거나 걷던 중이면 올려다봄.
+    /// 주사위는 얼음 주사위 (ice.rng)로 — 평소 구름 주사위 순서는 그대로. 띄웠으면 true
+    pub(crate) fn call_snow_cloud(&mut self) -> bool {
+        if !self.cfg.snow_cloud || self.cloud_hidden() || self.cloud.left > 0.0 {
+            return false;
+        }
+        self.cloud.left = behavior::range(&mut self.ice.rng, CLOUD_SECS);
+        if self.cfg.looks_up && self.standing.is_some() && self.control.is_none() && matches!(self.state, State::Idle { .. } | State::Move { .. } | State::Turn { .. }) {
+            self.pacing.after_beat = None;
+            self.body.vx = 0.0;
+            self.gaze_up = true;
+            self.state = State::Idle { remaining: behavior::range(&mut self.ice.rng, CLOUD_LOOK_SECS), look: true };
+        }
+        true
+    }
+
+    /// 눈구름을 부를 수 있는 동물이고 지금 구름이 없음 (❄️ 얼음공주가 눈을 내려 줄 눈사람 — PetSpot.snowy)
+    pub(super) fn waits_for_snow(&self) -> bool {
+        self.cfg.snow_cloud && self.cloud.left <= 0.0 && !self.cloud_hidden()
     }
 
     /// 구름을 걷고 다음 구름까지 기다릴 시간을 새로 뽑음

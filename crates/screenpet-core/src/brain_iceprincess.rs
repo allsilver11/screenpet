@@ -5,7 +5,10 @@
 //!   곁에 아무도 없으면 자기 둘레에 반짝 눈꽃
 //! - 🧊 꽁꽁 (State::Frozen — 누구나): FREEZE_CHANCE 몫으로 그 펫이 FREEZE_SECS 동안 얼음 상자 속에 가만히 (덮개 창 MagicFx::IceCube, 끝에 녹음) →
 //!   "brr!" 하고 평소대로
-//! - 훅: sync_ice (앱이 매 틱 동물 update 뒤에 — sync_lifts가 부름): 방금 꽁꽁 맞은 펫을 얼림
+//! - ⛄☁️ 눈사람을 만나면 (PetSpot.snowy — 눈구름을 기다리는 눈사람): 곁에 있는 동안 지팡이를 SNOWMAN_EAGER배 자주 떠올리고,
+//!   다른 펫보다 눈사람을 먼저 골라 → CAST_HIT에 눈사람 머리 위에 눈구름이 떠 눈이 내림 (brain_cloud.rs call_snow_cloud — 눈사람은 올려다봄).
+//!   눈사람은 얼리지 않고 눈꽃 회오리도 없음
+//! - 훅: sync_ice (앱이 매 틱 동물 update 뒤에 — sync_lifts가 부름): 방금 꽁꽁 맞은 펫을 얼림 · 눈을 맞을 눈사람에게 눈구름
 //!
 //! 주사위는 자기 주사위(IceMood.rng)로 굴림 — 평소 동작과 다른 동물의 주사위 순서는 그대로.
 
@@ -32,6 +35,8 @@ pub const FLURRY_SIZE: f64 = 1.1;
 pub const FREEZE_CHANCE: f64 = 0.35;
 pub const FREEZE_SECS: (f64, f64) = (3.0, 4.5);
 pub const CUBE_SIZE: f64 = 0.8;
+/// ⛄ 눈구름을 기다리는 눈사람이 곁 (REACH·RISE 안)에 있으면 지팡이를 떠올리는 빈도를 이만큼 곱함
+pub const SNOWMAN_EAGER: f64 = 5.0;
 
 /// 🌨️ 빙글빙글 도는 눈꽃 회오리 하나 (물리 px — 가운데 x, 발밑 y)
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,6 +59,8 @@ pub struct IceMood {
     pub(super) flurries: Vec<Flurry>,
     /// 🧊 방금 꽁꽁 맞은 펫 (sync_ice가 한 번 꺼냄)
     freeze_now: Option<u64>,
+    /// ⛄☁️ 방금 머리 위에 눈을 내려 줄 눈사람 (sync_ice가 한 번 꺼냄)
+    snow_now: Option<u64>,
     /// 🧊 과녁이 얼 몫 (보통 FREEZE_CHANCE — 테스트가 바꿈)
     pub(super) freeze_chance: f64,
 }
@@ -61,7 +68,7 @@ pub struct IceMood {
 impl IceMood {
     /// 시드로 난수를 따로 둠. 첫 지팡이는 FIRST_SECS 뒤부터
     pub(super) fn new(seed: u64) -> Self {
-        IceMood { rng: fastrand::Rng::with_seed(seed ^ 0x1ce_0c0d), ready_at: FIRST_SECS, flurries: Vec::new(), freeze_now: None, freeze_chance: FREEZE_CHANCE }
+        IceMood { rng: fastrand::Rng::with_seed(seed ^ 0x1ce_0c0d), ready_at: FIRST_SECS, flurries: Vec::new(), freeze_now: None, snow_now: None, freeze_chance: FREEZE_CHANCE }
     }
 }
 
@@ -100,13 +107,14 @@ impl Pet {
         if !self.play_free() || self.romp_interrupted() || self.is_user_away() || self.clock < self.ice.ready_at {
             return false;
         }
-        if self.ice.rng.f64() >= ACT_RATE * self.power() * dt {
+        let eager = if self.frost_target().is_some_and(|s| s.snowy) { SNOWMAN_EAGER } else { 1.0 };
+        if self.ice.rng.f64() >= ACT_RATE * eager * self.power() * dt {
             return false;
         }
         self.start_frost()
     }
 
-    /// 과녁 펫: 디딤판에 선 다른 펫 중 가로 REACH·세로 RISE 안의 가장 가까운 펫
+    /// 과녁 펫: 디딤판에 선 다른 펫 중 가로 REACH·세로 RISE 안 — ⛄ 눈구름을 기다리는 눈사람이 있으면 그중 가장 가까운 눈사람, 없으면 가장 가까운 펫
     fn frost_target(&self) -> Option<PetSpot> {
         let (x, y, size) = (self.body.x, self.body.y, self.cfg.size);
         self.hoist
@@ -114,7 +122,7 @@ impl Pet {
             .iter()
             .filter(|s| s.owner.is_some() && s.key != self.social_key)
             .filter(|s| (s.x - x).abs() <= REACH * size && (s.y - y).abs() <= RISE * size)
-            .min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()))
+            .min_by(|a, b| (!a.snowy, (a.x - x).abs()).partial_cmp(&(!b.snowy, (b.x - x).abs())).unwrap_or(std::cmp::Ordering::Equal))
             .copied()
     }
 
@@ -130,7 +138,8 @@ impl Pet {
                 self.facing = (s.x - self.body.x).signum();
             }
         }
-        let freeze = spot.is_some_and(|s| s.liftable) && self.ice.rng.f64() < self.ice.freeze_chance;
+        // ⛄ 눈사람은 얼리지 않음 (눈을 내려 줌)
+        let freeze = spot.is_some_and(|s| s.liftable && !s.snowy) && self.ice.rng.f64() < self.ice.freeze_chance;
         self.pacing.after_beat = None;
         self.clear_hover();
         self.ice.ready_at = self.clock + behavior::range(&mut self.ice.rng, CALM_SECS);
@@ -153,13 +162,18 @@ impl Pet {
         if !fired && t >= CAST_HIT {
             fired = true;
             let target = key.and_then(|k| self.hoist.spots.iter().find(|s| s.key == k).copied());
-            let (x, y, size) = match target {
-                Some(s) => (s.x, s.y, s.size),
-                None => (self.body.x, self.body.y, self.cfg.size),
-            };
-            self.ice.flurries.push(Flurry { x, y, size: FLURRY_SIZE * size, t: 0.0 });
-            if freeze && target.is_some() {
-                self.ice.freeze_now = key;
+            if let Some(s) = target.filter(|s| s.snowy) {
+                // ⛄☁️ 눈사람 머리 위에 눈구름 (sync_ice가 띄움)
+                self.ice.snow_now = Some(s.key);
+            } else {
+                let (x, y, size) = match target {
+                    Some(s) => (s.x, s.y, s.size),
+                    None => (self.body.x, self.body.y, self.cfg.size),
+                };
+                self.ice.flurries.push(Flurry { x, y, size: FLURRY_SIZE * size, t: 0.0 });
+                if freeze && target.is_some() {
+                    self.ice.freeze_now = key;
+                }
             }
         }
         self.state = if t < CAST_SECS { State::Frost { key, freeze, fired, t } } else { self.rest_beat() };
@@ -206,12 +220,17 @@ impl Pet {
     }
 }
 
-/// 🧊 앱이 매 틱 동물 update 뒤에 (sync_lifts가 부름): 방금 꽁꽁 맞은 펫을 얼림
+/// 🧊 앱이 매 틱 동물 update 뒤에 (sync_lifts가 부름): 방금 꽁꽁 맞은 펫을 얼림 · ⛄☁️ 눈을 맞을 눈사람 머리 위에 눈구름
 pub(super) fn sync_ice<T: AsRef<Pet> + AsMut<Pet>>(pets: &mut [T]) {
     for i in 0..pets.len() {
-        let Some(key) = pets[i].as_mut().ice.freeze_now.take() else { continue };
-        if let Some(j) = pets.iter().position(|p| p.as_ref().social_key == key) {
-            if j != i {
+        let me = pets[i].as_mut();
+        let (freeze, snow) = (me.ice.freeze_now.take(), me.ice.snow_now.take());
+        for (key, snowing) in [(freeze, false), (snow, true)] {
+            let Some(key) = key else { continue };
+            let Some(j) = pets.iter().position(|p| p.as_ref().social_key == key).filter(|&j| j != i) else { continue };
+            if snowing {
+                pets[j].as_mut().call_snow_cloud();
+            } else {
                 pets[j].as_mut().be_frozen();
             }
         }

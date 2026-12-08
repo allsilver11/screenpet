@@ -158,6 +158,85 @@ fn the_wand_waits_out_its_cooldown_and_happens_on_its_own() {
     assert!(solo, "혼자여도 자기 둘레에 반짝");
 }
 
+/// 바닥(x)에 쉬는 눈사람 (social_key key — 머리 위 눈구름을 부를 수 있음, 아직 안 뜸)
+fn snowman(x: f64, key: u64, w: &World) -> Pet {
+    let mut p = resting(PetConfig { snow_cloud: true, looks_up: true, ..pet_cfg() }, x, 7 + key, w);
+    p.hush_stage();
+    p.social_key = key;
+    p
+}
+
+/// ⛄☁️ 눈사람을 만나면: 더 가까운 다른 펫보다 눈사람 쪽을 보고 지팡이를 휙 → 눈사람 머리 위에 눈구름이 떠 눈이 내리고 눈사람은 올려다봄.
+/// 눈사람은 얼지 않음 (꽁꽁 몫이 다 차도), 눈꽃 회오리 대신 눈구름
+#[test]
+fn near_a_snowman_she_makes_snow_fall_on_its_head() {
+    let w = world(vec![]);
+    let size = ice_cfg().size;
+    let mut pets = vec![princess(600.0, &w), buddy(600.0 + 1.0 * size, 2, &w), snowman(600.0 - 3.0 * size, 3, &w)];
+    pets[0].ice.freeze_chance = 1.0;
+    notice_pets(&mut pets);
+    assert!(pets[0].start_frost());
+    assert!(matches!(pets[0].state, State::Frost { key: Some(3), freeze: false, .. }), "눈사람 쪽, 얼리지 않음: {:?}", pets[0].state);
+    assert_eq!(pets[0].facing, -1.0, "눈사람 쪽을 봄");
+    let (mut cloud, mut looked_up, mut flurry_on_snowman) = (false, false, false);
+    for _ in 0..((ice::CAST_SECS + 1.0) / DT) as usize {
+        keep_still(&mut pets[1]);
+        step(&mut pets, &w);
+        cloud |= pets[2].render().cloud;
+        looked_up |= matches!(pets[2].state, State::Idle { look: true, .. });
+        flurry_on_snowman |= fx_of(&pets[0]).iter().any(|f| matches!(f, MagicFx::Flurry { x, .. } if (x - pets[2].body.x).abs() < 0.5 * size));
+        assert!(!pets[2].is_frozen() && !pets[1].is_frozen());
+    }
+    assert!(cloud, "눈사람 머리 위에 눈구름");
+    assert!(looked_up, "눈사람이 눈구름을 올려다봄");
+    assert!(!flurry_on_snowman, "눈꽃 회오리 대신 눈구름");
+    // 구름은 한동안 떠 있음 (눈사람 눈구름과 같은 길이)
+    for _ in 0..((crate::brain::cloud_moves::CLOUD_SECS.0 - ice::CAST_SECS - 2.0) / DT) as usize {
+        keep_still(&mut pets[1]);
+        step(&mut pets, &w);
+    }
+    assert!(pets[2].render().cloud, "구름이 금방 사라지지 않음");
+}
+
+/// 눈구름이 이미 떠 있는 눈사람은 또 고르지 않음 — 다른 펫에게 눈꽃
+#[test]
+fn a_snowman_already_under_its_cloud_is_left_alone() {
+    let w = world(vec![]);
+    let size = ice_cfg().size;
+    let mut pets = vec![princess(600.0, &w), buddy(600.0 + 1.0 * size, 2, &w), snowman(600.0 - 3.0 * size, 3, &w)];
+    assert!(pets[2].call_snow_cloud(), "눈사람은 구름을 부를 수 있음");
+    assert!(!pets[2].call_snow_cloud(), "이미 떠 있으면 또 부르지 않음");
+    notice_pets(&mut pets);
+    assert!(pets[0].start_frost());
+    assert!(matches!(pets[0].state, State::Frost { key: Some(2), .. }), "{:?}", pets[0].state);
+    // 평범한 펫은 눈구름이 없음
+    assert!(!pets[1].call_snow_cloud() && !pets[1].render().cloud);
+}
+
+/// 눈사람이 곁에 있으면 지팡이를 훨씬 자주 떠올림 (만나면 곧 눈을 내려 줌)
+#[test]
+fn she_is_quicker_to_wave_when_a_snowman_is_near() {
+    let w = world(vec![]);
+    let size = ice_cfg().size;
+    let first_wave = |with_snowman: bool, seed: u64| {
+        let other = if with_snowman { snowman(600.0 + 2.0 * size, 2, &w) } else { buddy(600.0 + 2.0 * size, 2, &w) };
+        let mut pets = vec![princess(600.0, &w), other];
+        pets[0].ice = ice::IceMood::new(seed);
+        pets[0].ice.ready_at = 0.0;
+        for i in 0..(30.0 / DT) as usize {
+            keep_still(&mut pets[1]);
+            step(&mut pets, &w);
+            if matches!(pets[0].state, State::Frost { .. }) {
+                return i as f64 * DT;
+            }
+        }
+        30.0
+    };
+    let mean = |snow: bool| (0..24).map(|s| first_wave(snow, s)).sum::<f64>() / 24.0;
+    let (snowy, plain) = (mean(true), mean(false));
+    assert!(snowy * 2.5 < plain, "눈사람 곁 {snowy:.1}s vs 보통 {plain:.1}s");
+}
+
 /// 평범한 펫은 지팡이가 없음
 #[test]
 fn ordinary_pets_do_not_frost() {
