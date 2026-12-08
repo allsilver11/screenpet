@@ -168,6 +168,12 @@
       "Chill out!",
       "Frosty!"
     ],
+    "freeze": [
+      "Freeze!",
+      "Stomp!",
+      "Ice ice!",
+      "Everybody freeze!"
+    ],
     "hungry": [
       "hungry...",
       "food?"

@@ -1,5 +1,5 @@
 //! ❄️ 얼음공주 (brain_iceprincess.rs): 얼음 지팡이를 휘둘러 곁의 펫 둘레에 눈꽃 회오리 (가끔 🧊 얼음 상자에 잠깐 꽁꽁 → "brr!") ·
-//! 곁에 아무도 없으면 자기 둘레에 반짝 눈꽃 · 쉬는 때 (쿨다운) · 평범한 펫은 안 함
+//! 곁에 아무도 없으면 자기 둘레에 반짝 눈꽃 · ⛄ 눈사람 머리 위 눈구름 · 🦶 발 쾅에 곁의 펫 모두 꽁꽁 · 쉬는 때 (쿨다운) · 평범한 펫은 안 함
 
 use super::hoist_moves::{notice_pets, sync_lifts};
 use super::ice_moves as ice;
@@ -14,11 +14,12 @@ fn ice_cfg() -> PetConfig {
     PetConfig { frost_wand: true, walk_speed: 90.0, size: 110.0, half_w: 30.0, ..pet_cfg() }
 }
 
-/// 바닥(x)에 쉬는 얼음공주 (social_key 1) — 주문은 테스트가 시작
+/// 바닥(x)에 쉬는 얼음공주 (social_key 1) — 주문은 테스트가 시작, 🦶 쾅은 테스트가 켤 때만
 fn princess(x: f64, w: &World) -> Pet {
     let mut p = resting(ice_cfg(), x, 3, w);
     p.hush_stage();
     p.ice.ready_at = f64::INFINITY;
+    p.ice.stomp_chance = 0.0;
     p.social_key = 1;
     p
 }
@@ -235,6 +236,78 @@ fn she_is_quicker_to_wave_when_a_snowman_is_near() {
     let mean = |snow: bool| (0..24).map(|s| first_wave(snow, s)).sum::<f64>() / 24.0;
     let (snowy, plain) = (mean(true), mean(false));
     assert!(snowy * 2.5 < plain, "눈사람 곁 {snowy:.1}s vs 보통 {plain:.1}s");
+}
+
+/// 🦶 발을 쾅 구르면 ("Freeze!"): 폴짝 뛰었다 (hop) 쾅 내려서며 (land) 발밑에서 얼음 충격파가 퍼지고 (MagicFx::IceQuake),
+/// STOMP_REACH 안의 펫이 모두 얼음 상자에 꽁꽁 — 멀리 있는 펫은 그대로
+#[test]
+fn a_stomp_freezes_every_pet_around_her() {
+    let w = world(vec![]);
+    let size = ice_cfg().size;
+    let x0 = 900.0;
+    let mut pets = vec![princess(x0, &w), buddy(x0 - 2.0 * size, 2, &w), buddy(x0 + 1.5 * size, 3, &w), buddy(x0 + (ice::STOMP_REACH + 2.5) * size, 4, &w)];
+    pets[0].ice.stomp_chance = 1.0;
+    notice_pets(&mut pets);
+    assert!(pets[0].start_frost());
+    assert!(matches!(pets[0].state, State::Stomp { .. }), "{:?}", pets[0].state);
+    assert_eq!(pets[0].speech, Some(Speech::Freeze));
+    assert_eq!(pets[0].render().anim, Anim::Hop, "먼저 폴짝");
+    let (mut landed, mut quake, mut frozen) = (false, false, [false; 5]);
+    for _ in 0..((ice::STOMP_SECS + 1.0) / DT) as usize {
+        for p in pets[1..].iter_mut() {
+            if !p.is_frozen() {
+                keep_still(p);
+            }
+        }
+        step(&mut pets, &w);
+        landed |= matches!(pets[0].state, State::Stomp { .. }) && pets[0].render().anim == Anim::Land;
+        quake |= fx_of(&pets[0]).iter().any(|f| matches!(f, MagicFx::IceQuake { x, size: s, .. } if (x - x0).abs() < 1.0 && *s >= 2.0 * ice::STOMP_REACH * size - 1.0));
+        for (i, p) in pets.iter().enumerate() {
+            frozen[i] |= p.is_frozen();
+        }
+    }
+    assert!(landed, "쾅 내려섬");
+    assert!(quake, "발밑에서 얼음 충격파");
+    assert!(frozen[1] && frozen[2], "곁의 펫은 모두 꽁꽁");
+    assert!(!frozen[3] && !frozen[0], "먼 펫·공주 자신은 그대로");
+    assert!(!matches!(pets[0].state, State::Stomp { .. }), "공주도 평소대로: {:?}", pets[0].state);
+}
+
+/// 혼자면 발을 구르지 않음 (얼릴 펫이 없음) · 눈구름을 기다리는 눈사람이 곁이면 쾅보다 눈 내리기가 먼저
+#[test]
+fn no_stomp_when_alone_and_snow_first_for_a_snowman() {
+    let w = world(vec![]);
+    let size = ice_cfg().size;
+    let mut alone = vec![princess(900.0, &w)];
+    alone[0].ice.stomp_chance = 1.0;
+    notice_pets(&mut alone);
+    assert!(alone[0].start_frost());
+    assert!(matches!(alone[0].state, State::Frost { key: None, .. }), "{:?}", alone[0].state);
+    let mut pets = vec![princess(900.0, &w), snowman(900.0 + 2.0 * size, 3, &w)];
+    pets[0].ice.stomp_chance = 1.0;
+    notice_pets(&mut pets);
+    assert!(pets[0].start_frost());
+    assert!(matches!(pets[0].state, State::Frost { key: Some(3), .. }), "{:?}", pets[0].state);
+}
+
+/// 쾅 구르기는 가끔 (STOMP_SHARE 몫) — 지팡이가 더 흔함
+#[test]
+fn the_stomp_is_the_rarer_trick_and_has_its_speech_name() {
+    assert_eq!(serde_json::to_string(&Speech::Freeze).unwrap(), "\"freeze\"");
+    assert!(ice::STOMP_SHARE > 0.1 && ice::STOMP_SHARE < 0.5);
+    let w = world(vec![]);
+    let size = ice_cfg().size;
+    let stomps = (0..200)
+        .filter(|&seed| {
+            let mut pets = vec![princess(900.0, &w), buddy(900.0 + 2.0 * size, 2, &w)];
+            pets[0].ice = ice::IceMood::new(seed);
+            notice_pets(&mut pets);
+            pets[0].start_frost();
+            matches!(pets[0].state, State::Stomp { .. })
+        })
+        .count() as f64
+        / 200.0;
+    assert!((ice::STOMP_SHARE - 0.1..=ice::STOMP_SHARE + 0.1).contains(&stomps), "{stomps}");
 }
 
 /// 평범한 펫은 지팡이가 없음

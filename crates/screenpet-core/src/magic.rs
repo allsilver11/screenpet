@@ -13,6 +13,7 @@
 //! - 💡 Glow: "Lumos!" 지팡이 끝의 밝은 불빛 (level = 밝기 0…1 — 덮개 창이 빛 번짐을 그림)
 //! - 🌑 Puff: "Nox!" 불이 꺼진 지팡이 끝에서 피어오르는 작은 검은 연기 (k = 퍼진 몫 0…1)
 //! - 😜 Bomb·Boom·Anger: 말썽이의 폭탄·펑·당한 펫의 화난 표시 · Pebble·Crack: 새총 돌멩이와 화면 금 · Net: 그물 · Letters: 창 옆면에서 쏟아진 글자 (그림일 뿐 — 바닥에 닿은 몇 개는 따로 글자 물건이 됨, object.rs LETTERS)
+//! - 🦶 IceQuake: 얼음공주가 발을 쾅 구른 자리에서 바닥을 따라 퍼지는 얼음 충격파 (x, y = 발밑, size = 퍼지는 폭, k = 지난 몫)
 //! - ❄️ Flurry: 얼음공주 지팡이의 눈꽃 회오리 (발밑 x, y 둘레를 빙글빙글 — k = 지난 몫) · 🧊 IceCube: 꽁꽁 언 펫을 덮은 얼음 상자 (발밑 기준, k = 지난 몫 — 끝에 녹음)
 //! - 🥚 Egg: 해그리드가 품은 용알 (crack = 금 간 몫) · 🐉 Hatchling: 알에서 깨어난 아기 용 (알 자리 둘레를 파닥파닥 날다 불 퐁 뿜고 사라짐)
 
@@ -80,6 +81,8 @@ pub enum MagicFx {
     Flurry { x: f64, y: f64, size: f64, k: f64 },
     /// 🧊 꽁꽁 언 펫을 덮은 얼음 상자 (x, y = 발밑 가운데, size = 상자 폭, k = 지난 몫 0…1 — 끝 무렵 녹음)
     IceCube { x: f64, y: f64, size: f64, k: f64 },
+    /// 🦶 얼음공주가 발을 쾅 — 발밑 (x, y)에서 좌우로 퍼지는 얼음 충격파 (size = 끝에서 끝까지 폭, k = 지난 몫 0…1)
+    IceQuake { x: f64, y: f64, size: f64, k: f64 },
 }
 
 impl MagicFx {
@@ -89,7 +92,7 @@ impl MagicFx {
             MagicFx::Bolt { from, .. } | MagicFx::Wand { from, .. } | MagicFx::Soul { from, .. } => from,
             MagicFx::Glow { x, y, .. } | MagicFx::Puff { x, y, .. } | MagicFx::FrostWipe { x, y, .. } | MagicFx::Bomb { x, y, .. } | MagicFx::Anger { x, y, .. } => (x, y),
             MagicFx::Pebble { x, y, .. } | MagicFx::Crack { x, y, .. } => (x, y),
-            MagicFx::Flurry { x, y, .. } | MagicFx::IceCube { x, y, .. } => (x, y),
+            MagicFx::Flurry { x, y, .. } | MagicFx::IceCube { x, y, .. } | MagicFx::IceQuake { x, y, .. } => (x, y),
             // 옆면 바로 바깥 · 그물 바닥 가운데 조금 위
             MagicFx::Letters { x, y, dir, .. } => (x + dir, y),
             MagicFx::Net { x, y, .. } => (x, y - 1.0),
@@ -179,6 +182,10 @@ impl MagicFx {
                 let (x, y) = at((x, y));
                 MagicFx::IceCube { x, y, size: size * scale, k }
             }
+            MagicFx::IceQuake { x, y, size, k } => {
+                let (x, y) = at((x, y));
+                MagicFx::IceQuake { x, y, size: size * scale, k }
+            }
             MagicFx::Letters { x, y, floor, dir, size, t, seed } => {
                 let (lx, ly) = at((x, y));
                 let (_, fy) = at((x, floor));
@@ -208,8 +215,9 @@ mod tests {
             let m = fx.mapped(|(x, y)| (x * 2.0, y * 2.0), 0.5);
             assert_eq!(serde_json::to_value(m).unwrap()["size"], 1.5);
         }
-        // ❄️ 눈꽃 회오리 · 🧊 얼음 상자 (얼음공주)
-        for (fx, kind) in [(MagicFx::Flurry { x: 1.0, y: 2.0, size: 3.0, k: 0.5 }, "flurry"), (MagicFx::IceCube { x: 1.0, y: 2.0, size: 3.0, k: 0.5 }, "ice_cube")] {
+        // ❄️ 눈꽃 회오리 · 🧊 얼음 상자 · 🦶 얼음 충격파 (얼음공주)
+        for (fx, kind) in [(MagicFx::Flurry { x: 1.0, y: 2.0, size: 3.0, k: 0.5 }, "flurry"), (MagicFx::IceCube { x: 1.0, y: 2.0, size: 3.0, k: 0.5 }, "ice_cube"),
+            (MagicFx::IceQuake { x: 1.0, y: 2.0, size: 3.0, k: 0.5 }, "ice_quake")] {
             assert_eq!(serde_json::to_value(fx).unwrap()["kind"], kind);
             assert_eq!(fx.anchor(), (1.0, 2.0));
             let m = serde_json::to_value(fx.mapped(|(x, y)| (x * 2.0, y * 2.0), 0.5)).unwrap();

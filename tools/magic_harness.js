@@ -226,4 +226,16 @@ h = load();
 h.send("trail-magic", [{ ...flurry, k: 1 }]);
 h.frames(2);
 out.princess_done = h.count("stroke");
+// 🦶 얼음공주 쾅: 바닥을 따라 퍼지는 얼음 물결 (타원) + 뾰족 얼음 조각 — 이상한 값은 버리고, 다 지나면 안 그림
+const quake = { kind: "ice_quake", x: 900, y: 1000, size: 700, k: 0.35 };
+h = load();
+h.send("trail-magic", [quake, { ...quake, size: 0 }, { ...quake, k: NaN }, { ...quake, size: 9000 }]);
+out.quake_alive = h.alive();
+out.quake_frames = h.frames(6);
+out.quake_ellipses = h.count("ellipse");
+out.quake_shards = h.count("fill");
+h = load();
+h.send("trail-magic", [{ ...quake, k: 1 }]);
+h.frames(2);
+out.quake_done = h.count("ellipse") + h.count("fill");
 process.stdout.write(JSON.stringify(out));

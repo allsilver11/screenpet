@@ -8,6 +8,8 @@
 //! - ⛄☁️ 눈사람을 만나면 (PetSpot.snowy — 눈구름을 기다리는 눈사람): 곁에 있는 동안 지팡이를 SNOWMAN_EAGER배 자주 떠올리고,
 //!   다른 펫보다 눈사람을 먼저 골라 → CAST_HIT에 눈사람 머리 위에 눈구름이 떠 눈이 내림 (brain_cloud.rs call_snow_cloud — 눈사람은 올려다봄).
 //!   눈사람은 얼리지 않고 눈꽃 회오리도 없음
+//! - 🦶 발 쾅 (State::Stomp — hop → land 그림): 곁 (가로 STOMP_REACH·세로 RISE)에 펫이 있으면 지팡이 대신 STOMP_SHARE 몫으로 "Freeze!" 하고
+//!   폴짝 뛰었다 STOMP_HOP에 쾅 → 발밑에서 얼음 충격파 (덮개 창 MagicFx::IceQuake)가 퍼지고 그 안의 펫이 모두 🧊 꽁꽁 (눈 기다리는 눈사람이 있으면 눈이 먼저)
 //! - 훅: sync_ice (앱이 매 틱 동물 update 뒤에 — sync_lifts가 부름): 방금 꽁꽁 맞은 펫을 얼림 · 눈을 맞을 눈사람에게 눈구름
 //!
 //! 주사위는 자기 주사위(IceMood.rng)로 굴림 — 평소 동작과 다른 동물의 주사위 순서는 그대로.
@@ -37,6 +39,26 @@ pub const FREEZE_SECS: (f64, f64) = (3.0, 4.5);
 pub const CUBE_SIZE: f64 = 0.8;
 /// ⛄ 눈구름을 기다리는 눈사람이 곁 (REACH·RISE 안)에 있으면 지팡이를 떠올리는 빈도를 이만큼 곱함
 pub const SNOWMAN_EAGER: f64 = 5.0;
+/// 🦶 곁에 펫이 있을 때 지팡이 대신 발을 쾅 구르는 몫
+pub const STOMP_SHARE: f64 = 0.3;
+/// 🦶 쾅에 얼어붙는 거리 (가로 — 내 몸 크기 배, 세로는 RISE)
+pub const STOMP_REACH: f64 = 3.0;
+/// 🦶 폴짝 뛰어 있는 시간 (이때 쾅 — 초) · 쾅 전체 (초)
+pub const STOMP_HOP: f64 = 0.3;
+pub const STOMP_SECS: f64 = 1.1;
+/// 🦶 얼음 충격파가 퍼지는 시간 (초)
+pub const QUAKE_SECS: f64 = 1.2;
+
+/// 🦶 바닥을 따라 퍼지는 얼음 충격파 하나 (물리 px — 발밑 x, y)
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Quake {
+    pub x: f64,
+    pub y: f64,
+    /// 끝에서 끝까지 폭 (물리 px)
+    pub size: f64,
+    /// 생긴 뒤 흐른 시간 (초)
+    pub t: f64,
+}
 
 /// 🌨️ 빙글빙글 도는 눈꽃 회오리 하나 (물리 px — 가운데 x, 발밑 y)
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -61,6 +83,12 @@ pub struct IceMood {
     freeze_now: Option<u64>,
     /// ⛄☁️ 방금 머리 위에 눈을 내려 줄 눈사람 (sync_ice가 한 번 꺼냄)
     snow_now: Option<u64>,
+    /// 🦶 퍼지는 얼음 충격파
+    pub(super) quakes: Vec<Quake>,
+    /// 🦶 방금 쾅에 얼어붙을 펫들 (sync_ice가 한 번 꺼냄)
+    freeze_all: Vec<u64>,
+    /// 🦶 곁에 펫이 있을 때 발을 구르는 몫 (보통 STOMP_SHARE — 테스트가 바꿈)
+    pub(super) stomp_chance: f64,
     /// 🧊 과녁이 얼 몫 (보통 FREEZE_CHANCE — 테스트가 바꿈)
     pub(super) freeze_chance: f64,
 }
@@ -68,7 +96,7 @@ pub struct IceMood {
 impl IceMood {
     /// 시드로 난수를 따로 둠. 첫 지팡이는 FIRST_SECS 뒤부터
     pub(super) fn new(seed: u64) -> Self {
-        IceMood { rng: fastrand::Rng::with_seed(seed ^ 0x1ce_0c0d), ready_at: FIRST_SECS, flurries: Vec::new(), freeze_now: None, snow_now: None, freeze_chance: FREEZE_CHANCE }
+        IceMood { rng: fastrand::Rng::with_seed(seed ^ 0x1ce_0c0d), ready_at: FIRST_SECS, flurries: Vec::new(), freeze_now: None, snow_now: None, quakes: Vec::new(), freeze_all: Vec::new(), stomp_chance: STOMP_SHARE, freeze_chance: FREEZE_CHANCE }
     }
 }
 
@@ -87,12 +115,17 @@ impl Pet {
     pub(super) fn ice_tick(&mut self, dt: f64) {
         if matches!(self.state, State::Away) {
             self.ice.flurries.clear();
+            self.ice.quakes.clear();
             return;
         }
         for f in self.ice.flurries.iter_mut() {
             f.t += dt;
         }
         self.ice.flurries.retain(|f| f.t < FLURRY_SECS);
+        for q in self.ice.quakes.iter_mut() {
+            q.t += dt;
+        }
+        self.ice.quakes.retain(|q| q.t < QUAKE_SECS);
     }
 
     /// 매 틱 (해그리드 놀이 옆): 휘두르는 중이면 그 한 틱, 아니면 가끔 지팡이를 휙. 처리했으면 true
@@ -102,6 +135,10 @@ impl Pet {
         }
         if let State::Frost { key, freeze, fired, t } = self.state {
             self.tick_wand(world, key, freeze, fired, t + dt);
+            return true;
+        }
+        if let State::Stomp { fired, t } = self.state {
+            self.tick_stomp(world, fired, t + dt);
             return true;
         }
         if !self.play_free() || self.romp_interrupted() || self.is_user_away() || self.clock < self.ice.ready_at {
@@ -126,12 +163,34 @@ impl Pet {
             .copied()
     }
 
-    /// ❄️ 지팡이를 휘두르기 시작함: 곁의 펫이 있으면 그쪽을 보고 (FREEZE_CHANCE 몫으로 꽁꽁), 없으면 자기 둘레에 반짝. 시작했으면 true
+    /// 🦶 쾅에 얼어붙을 펫들: 디딤판에 선 다른 펫 중 가로 STOMP_REACH·세로 RISE 안
+    fn stomp_targets(&self) -> Vec<u64> {
+        let (x, y, size) = (self.body.x, self.body.y, self.cfg.size);
+        self.hoist
+            .spots
+            .iter()
+            .filter(|s| s.owner.is_some() && s.key != self.social_key)
+            .filter(|s| (s.x - x).abs() <= STOMP_REACH * size && (s.y - y).abs() <= RISE * size)
+            .map(|s| s.key)
+            .collect()
+    }
+
+    /// ❄️ 지팡이를 휘두르기 시작함: 곁의 펫이 있으면 그쪽을 보고 (FREEZE_CHANCE 몫으로 꽁꽁), 없으면 자기 둘레에 반짝.
+    /// 곁에 펫이 있으면 STOMP_SHARE 몫으로 대신 발을 쾅 (눈 기다리는 눈사람이 있으면 눈이 먼저). 시작했으면 true
     pub(crate) fn start_frost(&mut self) -> bool {
         if !self.cfg.frost_wand || self.standing.is_none() {
             return false;
         }
         let spot = self.frost_target();
+        if !spot.is_some_and(|s| s.snowy) && !self.stomp_targets().is_empty() && self.ice.rng.f64() < self.ice.stomp_chance {
+            self.pacing.after_beat = None;
+            self.clear_hover();
+            self.body.vx = 0.0;
+            self.ice.ready_at = self.clock + behavior::range(&mut self.ice.rng, CALM_SECS);
+            self.speech = Some(Speech::Freeze);
+            self.state = State::Stomp { fired: false, t: 0.0 };
+            return true;
+        }
         let key = spot.map(|s| s.key);
         if let Some(s) = spot {
             if (s.x - self.body.x).abs() > 1.0 {
@@ -179,6 +238,25 @@ impl Pet {
         self.state = if t < CAST_SECS { State::Frost { key, freeze, fired, t } } else { self.rest_beat() };
     }
 
+    /// 🦶 쾅 한 틱 (t = 이번 틱까지 흐른 시간): STOMP_HOP에 발밑에서 충격파 + 곁의 펫 모두 꽁꽁, STOMP_SECS에 끝
+    fn tick_stomp(&mut self, world: &World, fired: bool, t: f64) {
+        if self.romp_interrupted() || self.is_user_away() {
+            self.state = self.rest_beat();
+            return;
+        }
+        if !self.follow_anchor(world) {
+            self.start_fall();
+            return;
+        }
+        let mut fired = fired;
+        if !fired && t >= STOMP_HOP {
+            fired = true;
+            self.ice.quakes.push(Quake { x: self.body.x, y: self.body.y, size: 2.0 * STOMP_REACH * self.cfg.size, t: 0.0 });
+            self.ice.freeze_all = self.stomp_targets();
+        }
+        self.state = if t < STOMP_SECS { State::Stomp { fired, t } } else { self.rest_beat() };
+    }
+
     /// 🧊 얼음공주 지팡이에 꽁꽁: 쉬거나 걷던 중이면 FREEZE_SECS 동안 얼음 상자 속에 가만히. 얼었으면 true
     pub fn be_frozen(&mut self) -> bool {
         if !self.lift_ok() || self.cfg.flies {
@@ -214,18 +292,23 @@ impl Pet {
         for f in &self.ice.flurries {
             out.push(MagicFx::Flurry { x: f.x, y: f.y, size: f.size, k: (f.t / FLURRY_SECS).clamp(0.0, 1.0) });
         }
+        for q in &self.ice.quakes {
+            out.push(MagicFx::IceQuake { x: q.x, y: q.y, size: q.size, k: (q.t / QUAKE_SECS).clamp(0.0, 1.0) });
+        }
         if let State::Frozen { t, len } = self.state {
             out.push(MagicFx::IceCube { x: self.body.x, y: self.body.y, size: CUBE_SIZE * self.cfg.size, k: (t / len.max(0.01)).clamp(0.0, 1.0) });
         }
     }
 }
 
-/// 🧊 앱이 매 틱 동물 update 뒤에 (sync_lifts가 부름): 방금 꽁꽁 맞은 펫을 얼림 · ⛄☁️ 눈을 맞을 눈사람 머리 위에 눈구름
+/// 🧊 앱이 매 틱 동물 update 뒤에 (sync_lifts가 부름): 방금 꽁꽁 맞은 펫 (🦶 쾅이면 곁의 펫 모두)을 얼림 · ⛄☁️ 눈을 맞을 눈사람 머리 위에 눈구름
 pub(super) fn sync_ice<T: AsRef<Pet> + AsMut<Pet>>(pets: &mut [T]) {
     for i in 0..pets.len() {
         let me = pets[i].as_mut();
         let (freeze, snow) = (me.ice.freeze_now.take(), me.ice.snow_now.take());
-        for (key, snowing) in [(freeze, false), (snow, true)] {
+        let all = std::mem::take(&mut me.ice.freeze_all);
+        let hits = [(freeze, false), (snow, true)].into_iter().chain(all.into_iter().map(|k| (Some(k), false)));
+        for (key, snowing) in hits {
             let Some(key) = key else { continue };
             let Some(j) = pets.iter().position(|p| p.as_ref().social_key == key).filter(|&j| j != i) else { continue };
             if snowing {

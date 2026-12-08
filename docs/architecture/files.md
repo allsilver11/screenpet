@@ -105,7 +105,7 @@ crates/
 | `social_pester.rs` | 📖 책 읽는 헤르미온느를 해리·해그리드가 방해 → "Shh!" 또는 책을 덮고 술래잡기·달리기 시합 (`brain_study.rs` `shush`·`close_book`) |
 | `brain_hagrid.rs` | 🧔 해그리드: 🏍️ 사이드카 오토바이 (붕 날기, 작은 펫 태우기)·🤗 안아 들기·🖐️ 쓰담·🥚 용알 → 🐉 아기 용·🪨 락 케이크 (숫자도 이 파일 — 🐉 용 타기는 `brain_broom.rs`가 `mount_anim`으로) |
 | `brain_rascal.rs` | 😜 말썽이: 💣 만화 폭탄 (포물선 → 심지 지지직 → 펑, 둘레의 펫이 휙 날아가 💫 어질어질 → 💢 째려봄, 바닥 물건도 휙 — ObjectPlay::Blast)·👊 등 뒤로 살금살금 콕 찌르고 도망 (찔린 펫은 💢 쫓다가 포기). 당한 펫 State::Peeved는 누구나. 숫자도 이 파일 (sync_rascal은 sync_lifts가 부름) |
-| `brain_iceprincess.rs` | ❄️ 얼음공주: 얼음 지팡이 휙 (cast 그림) → 곁의 펫 둘레에 🌨️ 눈꽃 회오리 (MagicFx::Flurry, 혼자면 자기 둘레) · 가끔 🧊 얼음 상자에 잠깐 꽁꽁 (State::Frozen — 누구나, MagicFx::IceCube) → "brr!". ⛄ 눈구름을 기다리는 눈사람 (PetSpot.snowy)이 곁이면 SNOWMAN_EAGER배 자주, 눈사람을 먼저 골라 머리 위에 눈구름 (brain_cloud.rs call_snow_cloud — 얼리지 않음). 숫자도 이 파일 (sync_ice는 sync_lifts가 부름) |
+| `brain_iceprincess.rs` | ❄️ 얼음공주: 얼음 지팡이 휙 (cast 그림) → 곁의 펫 둘레에 🌨️ 눈꽃 회오리 (MagicFx::Flurry, 혼자면 자기 둘레) · 가끔 🧊 얼음 상자에 잠깐 꽁꽁 (State::Frozen — 누구나, MagicFx::IceCube) → "brr!". ⛄ 눈구름을 기다리는 눈사람 (PetSpot.snowy)이 곁이면 SNOWMAN_EAGER배 자주, 눈사람을 먼저 골라 머리 위에 눈구름 (brain_cloud.rs call_snow_cloud — 얼리지 않음). 🦶 곁에 펫이 있으면 STOMP_SHARE 몫으로 발 쾅 (State::Stomp, hop → land, "Freeze!") → MagicFx::IceQuake 충격파 + STOMP_REACH 안의 펫 모두 꽁꽁. 숫자도 이 파일 (sync_ice는 sync_lifts가 부름) |
 | `brain_rascal_pranks.rs` | 😜 말썽이 장난 더: 💥 새총 화면 금 (7초, 화면에 3개까지, 빗자루·문지르기로 닦임)·🦶 지나가는 펫 발 걸기 (꽈당 → 💢 쫓아옴)·🥅 모인 펫들에게 그물 (State::Stuck Net — 집어 올리면 빠져나옴)·🔤 창 옆면을 차서 만들어 낸 글자 와르르 (창 사각형만 봄, 그림일 뿐) |
 | `pacing.rs` | 게임 루프 박자 |
 | `test_util.rs` | 시험 공용 도우미 (시험 빌드만) |

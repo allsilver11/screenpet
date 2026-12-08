@@ -260,9 +260,10 @@ SPEECH = {
                "heads_up": ["heads up!", "hehe!", "special delivery!"], "hehe": ["hehe!", "hehehe!", "gotcha!"], "bonk": ["bonk!", "boop!"],
                "catch_me": ["catch me!", "can't catch me!", "nyah nyah!"],
                "oops": ["oops!", "hehe!", "whoopsie!"], "gotcha": ["gotcha!", "net time!"], "kick": ["hiya!", "kick!", "oopsie!"], **_CARE_SPEECH},
-    # ❄️ 얼음공주: 지팡이 frosty (코어 Speech::Frosty) — 짧은 영어만
+    # ❄️ 얼음공주: 지팡이 frosty (코어 Speech::Frosty) · 발 쾅 freeze (Speech::Freeze) — 짧은 영어만
     "iceprincess": {"chatter": ["Snowflakes!", "So sparkly~", "Brr, cozy!", "Ice and nice!"], "tickle": ["Hee hee!", "That tickles!"],
-                    "grumpy": ["Hmph. Chilly."], "frosty": ["Snowflakes!", "Sparkle~", "Chill out!", "Frosty!"], **_CARE_SPEECH},
+                    "grumpy": ["Hmph. Chilly."], "frosty": ["Snowflakes!", "Sparkle~", "Chill out!", "Frosty!"],
+                    "freeze": ["Freeze!", "Stomp!", "Ice ice!", "Everybody freeze!"], **_CARE_SPEECH},
     "dementor": {"chatter": ["hhhhh...", "...", "hhhh"], "tickle": ["hhh?"], "grumpy": ["HHHH!"], "repelled": ["hsss!", "HHH!"],
                  **_CARE_SPEECH},
     **{pid: dict(_DINO_SPEECH) for pid in ("dino_yellow", "dino_green")},

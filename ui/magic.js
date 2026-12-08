@@ -40,7 +40,7 @@ const MG_POP_SECS = 0.6;
 const MG_RED = ["rgba(255,70,60,", "rgba(255,200,190,"];
 const MG_GREEN = ["rgba(60,230,90,", "rgba(210,255,200,"];
 const MG_GOLD = ["rgba(255,196,60,", "rgba(255,246,200,"];
-const MG_KINDS = ["bolt", "duel", "snake", "stag", "otter", "soul", "frost", "frost_wipe", "egg", "hatchling", "campfire", "wand", "glow", "puff", "bomb", "boom", "anger", "pebble", "crack", "net", "letters", "flurry", "ice_cube"];
+const MG_KINDS = ["bolt", "duel", "snake", "stag", "otter", "soul", "frost", "frost_wipe", "egg", "hatchling", "campfire", "wand", "glow", "puff", "bomb", "boom", "anger", "pebble", "crack", "net", "letters", "flurry", "ice_cube", "ice_quake"];
 // 🔤 글자가 쏟아져 사라지기까지 (초 — 코어 LETTER_SECS) · 한 무더기 글자 수
 const MG_LETTER_SECS = 4.5;
 const MG_LETTER_N = 16;
@@ -84,6 +84,8 @@ function mgOk(f) {
     return Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.floor) && Number.isFinite(f.dir) && f.size > 0 && f.size < 1000 && Number.isFinite(f.t) && Number.isFinite(f.seed);
   if (f.kind === "flurry" || f.kind === "ice_cube")
     return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.k);
+  if (f.kind === "ice_quake")
+    return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 4000 && Number.isFinite(f.k);
   if (f.kind === "hatchling") return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.t) && f.len > 0;
   return Number.isFinite(f.x) && Number.isFinite(f.y) && f.size > 0 && f.size < 2000 && Number.isFinite(f.alpha);
 }
@@ -1283,6 +1285,46 @@ function mgIceCube(f) {
   mgCtx.restore();
 }
 
+// 🦶 얼음공주 쾅: 발밑에서 좌우로 바닥을 따라 퍼지는 하늘색 얼음 물결 (납작한 타원 테두리 둘) + 솟았다 가라앉는 뾰족 얼음 조각 (끝에 흐려짐)
+function mgIceQuake(f) {
+  const k = Math.max(0, Math.min(1, f.k));
+  if (k >= 1) return;
+  const fade = 1 - k;
+  const reach = (f.size / 2) * Math.min(1, k * 2.2);
+  mgCtx.save();
+  mgCtx.lineCap = "round";
+  for (const [grow, a] of [[1, 0.9], [0.65, 0.55]]) {
+    const rx = Math.max(1, reach * grow);
+    mgCtx.strokeStyle = `rgba(120,200,245,${a * fade})`;
+    mgCtx.lineWidth = Math.max(2, f.size * 0.012);
+    mgCtx.beginPath();
+    mgCtx.ellipse(f.x, f.y, rx, rx * 0.12, 0, 0, Math.PI * 2);
+    mgCtx.stroke();
+  }
+  const n = 10;
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 ? 1 : -1;
+    const d = ((Math.floor(i / 2) + 1) / (n / 2 + 0.5)) * (f.size / 2);
+    if (d > reach) continue;
+    const rise = Math.sin(Math.min(1, (reach - d) / (f.size * 0.18)) * Math.PI) * fade;
+    if (rise <= 0) continue;
+    const x = f.x + side * d;
+    const h = f.size * 0.05 * rise * (1 + (i % 3) * 0.35);
+    const w = f.size * 0.014;
+    mgCtx.fillStyle = `rgba(200,236,255,${0.95 * fade})`;
+    mgCtx.strokeStyle = `rgba(70,150,215,${0.95 * fade})`;
+    mgCtx.lineWidth = Math.max(1, w * 0.35);
+    mgCtx.beginPath();
+    mgCtx.moveTo(x - w, f.y);
+    mgCtx.lineTo(x + side * w * 0.4, f.y - h);
+    mgCtx.lineTo(x + w, f.y);
+    mgCtx.closePath();
+    mgCtx.fill();
+    mgCtx.stroke();
+  }
+  mgCtx.restore();
+}
+
 function mgDraw(f, t) {
   if (f.kind === "bolt") mgBeam(f.from, f.to, f.width, mgColor(f.color), t, 1);
   else if (f.kind === "duel") mgDuel(f, t);
@@ -1307,6 +1349,7 @@ function mgDraw(f, t) {
   else if (f.kind === "letters") mgLetters(f);
   else if (f.kind === "flurry") mgFlurry(f, t);
   else if (f.kind === "ice_cube") mgIceCube(f);
+  else if (f.kind === "ice_quake") mgIceQuake(f);
 }
 
 // 한 프레임: 서리 → 서리 닦은 자리 → 뱀 → 영혼 줄기 → 빛줄기·사슴·수달 순으로, 흐려지는 빛줄기·펑까지. 움직이는 것이 남았으면 다음 프레임
@@ -1317,7 +1360,7 @@ function drawMagic() {
   mgGhosts = mgGhosts.filter((g) => (now - g.born) / 1000 < MG_FADE);
   mgPops = mgPops.filter((p) => (now - p.born) / 1000 < MG_POP_SECS);
   mgCtx.clearRect(0, 0, mgCanvas.width, mgCanvas.height);
-  for (const kind of ["frost", "frost_wipe", "campfire", "snake", "egg", "hatchling", "wand", "soul", "bolt", "duel", "stag", "otter", "glow", "puff", "crack", "net", "letters", "ice_cube", "flurry", "bomb", "boom", "anger", "pebble"]) for (const f of mgFx) if (f.kind === kind) mgDraw(f, t);
+  for (const kind of ["frost", "frost_wipe", "campfire", "snake", "egg", "hatchling", "wand", "soul", "bolt", "duel", "stag", "otter", "glow", "puff", "crack", "net", "letters", "ice_quake", "ice_cube", "flurry", "bomb", "boom", "anger", "pebble"]) for (const f of mgFx) if (f.kind === kind) mgDraw(f, t);
   for (const g of mgGhosts) mgBeam(g.fx.from, g.fx.to, g.fx.width, mgColor(g.fx.color), t, 1 - (now - g.born) / 1000 / MG_FADE);
   for (const p of mgPops) mgPop(p, (now - p.born) / 1000 / MG_POP_SECS);
   if (mgMoving()) mgFrame = requestAnimationFrame(drawMagic);
@@ -1376,6 +1419,7 @@ if (window.__TAURI__) {
       { kind: "net", x: W * 0.45, y: H * 0.95, w: 260, h: 120, k: 1, tear: Math.max(0, ((t % 6) - 5)) },
       { kind: "flurry", x: W * 0.2, y: H * 0.5, size: 140, k: (t % 2.4) / 2.4 },
       { kind: "ice_cube", x: W * 0.35, y: H * 0.5, size: 90, k: (t % 4) / 4 },
+      { kind: "ice_quake", x: W * 0.6, y: H * 0.7, size: 600, k: (t % 1.6) / 1.6 },
       { kind: "letters", x: W * 0.9, y: H * 0.85, floor: H * 0.95, dir: -1, size: 22, t: t % 4.5, seed: 11 },
     ]);
     requestAnimationFrame(demo);

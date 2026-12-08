@@ -576,6 +576,8 @@ pub enum Speech {
     Kick,
     /// ❄️ 얼음공주가 지팡이를 휙 ("Snowflakes!", brain_iceprincess.rs — 녹으면 Brr)
     Frosty,
+    /// ❄️ 얼음공주가 발을 쾅 ("Freeze!", brain_iceprincess.rs — 곁의 펫이 모두 꽁꽁)
+    Freeze,
 }
 
 impl Anim {
@@ -797,6 +799,8 @@ pub enum State {
     Peeved { t: f64, len: f64, chase: bool },
     /// ❄️ 얼음공주 — 얼음 지팡이를 휙 (cast 그림, brain_iceprincess.rs): key = 과녁 펫 (없으면 자기 둘레), freeze = 꽁꽁 몫, fired = 눈꽃이 나감
     Frost { key: Option<u64>, freeze: bool, fired: bool, t: f64 },
+    /// 🦶 얼음공주 — 폴짝 뛰었다 발을 쾅 (hop → land 그림, brain_iceprincess.rs): fired = 충격파가 나감 (곁의 펫 모두 꽁꽁), t = 시작한 뒤 흐른 시간
+    Stomp { fired: bool, t: f64 },
     /// 🧊 얼음공주 지팡이에 얼음 상자 속에 꽁꽁 (brain_iceprincess.rs — 누구나) — t = 얼은 뒤 흐른 시간, len = 전체
     Frozen { t: f64, len: f64 },
     /// 💫 Stupefy에 맞아 기절해 쓰러져 있음 (brain_dark.rs — 누구나) — t = 쓰러진 뒤 흐른 시간, len = 전체
@@ -1742,6 +1746,13 @@ impl Pet {
             State::Rascal { act, .. } => self.rascal_anim(act),
             State::Peeved { chase, .. } => self.peeved_anim(chase),
             State::Frost { .. } => Anim::Cast,
+            State::Stomp { t, .. } => {
+                if t < ice_moves::STOMP_HOP {
+                    Anim::Hop
+                } else {
+                    Anim::Land
+                }
+            }
             State::Frozen { .. } => Anim::Idle,
             State::Float { .. } => Anim::Dragged,
             State::Duel { .. } => self.duel_anim(),
@@ -3544,6 +3555,7 @@ impl Pet {
             | State::Rascal { .. }
             | State::Peeved { .. }
             | State::Frost { .. }
+            | State::Stomp { .. }
             | State::Frozen { .. }
             | State::Float { .. }
             | State::Duel { .. }
