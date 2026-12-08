@@ -173,5 +173,5 @@ fn the_bundled_ice_princess_has_a_frost_wand() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/pets/iceprincess/pet.json");
     let m = crate::manifest::parse_manifest(&std::fs::read_to_string(path).unwrap()).unwrap();
     let c = PetConfig::from_manifest(&m, 1.0, m.size_mult(crate::care::Stage::Teenager), "teenager");
-    assert!(c.frost_wand && c.can_climb && !c.rides_broom && c.spells.is_empty() && !c.hugger && c.grip.cast.n == 3);
+    assert!(c.frost_wand && c.can_climb && !c.rides_broom && c.spells.is_empty() && c.grip.cast.n == 3);
 }

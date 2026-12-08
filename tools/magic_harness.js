@@ -213,19 +213,17 @@ h = load();
 h.send("trail-magic", [{ ...letters, t: 4.6 }]);
 h.frames(2);
 out.letters_done_text = h.count("fillText");
-// ❄️ 얼음공주 눈꽃 회오리 (눈송이 선) · 🧊 얼음 상자 (반투명 네모) · 🌹 빨간머리공주 하트 (곡선) — 이상한 값은 버리고 프레임을 돌림, 다 지난 것은 안 그림
+// ❄️ 얼음공주 눈꽃 회오리 (눈송이 선) · 🧊 얼음 상자 (반투명 네모) — 이상한 값은 버리고 프레임을 돌림, 다 지난 것은 안 그림
 const flurry = { kind: "flurry", x: 400, y: 700, size: 120, k: 0.4 };
 const cube = { kind: "ice_cube", x: 600, y: 1000, size: 90, k: 0.5 };
-const hearts = { kind: "hearts", x: 800, y: 700, size: 100, k: 0.3 };
 h = load();
-h.send("trail-magic", [flurry, cube, hearts, { ...flurry, k: NaN }, { ...cube, size: 0 }, { ...hearts, y: Infinity }]);
+h.send("trail-magic", [flurry, cube, { ...flurry, k: NaN }, { ...cube, size: 0 }, { ...cube, y: Infinity }]);
 out.princess_filtered = h.alive();
 out.princess_frames = h.frames(10);
 out.princess_strokes = h.count("stroke");
-out.princess_curves = h.count("bezierCurveTo");
 out.princess_cube_rects = h.count("fillRect") + h.count("roundRect");
 h = load();
-h.send("trail-magic", [{ ...flurry, k: 1 }, { ...hearts, k: 1 }]);
+h.send("trail-magic", [{ ...flurry, k: 1 }]);
 h.frames(2);
-out.princess_done = h.count("stroke") + h.count("bezierCurveTo");
+out.princess_done = h.count("stroke");
 process.stdout.write(JSON.stringify(out));

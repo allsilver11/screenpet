@@ -95,29 +95,28 @@ def test_rascal_cracks_stay_still_while_letters_nets_and_pebbles_move(run):
     assert run["letters_done_text"] == 0
 
 
-def test_princess_flurry_ice_cube_and_hearts_animate_and_are_checked(run):
-    """❄️ 얼음공주 눈꽃 회오리·🧊 얼음 상자 · 🌹 빨간머리공주 하트: 이상한 값은 버리고, 있는 동안 프레임을 돌리며 그림. 다 지난 눈꽃·하트는 안 그림."""
-    assert run["princess_filtered"] == 3
-    assert run["princess_frames"] == 10 and run["princess_strokes"] >= 10 * 6 and run["princess_curves"] >= 10 * 2
+def test_princess_flurry_and_ice_cube_animate_and_are_checked(run):
+    """❄️ 얼음공주 눈꽃 회오리·🧊 얼음 상자: 이상한 값은 버리고, 있는 동안 프레임을 돌리며 그림. 다 지난 눈꽃은 안 그림."""
+    assert run["princess_filtered"] == 2
+    assert run["princess_frames"] == 10 and run["princess_strokes"] >= 10 * 6
     assert run["princess_cube_rects"] >= 10
     assert run["princess_done"] == 0
 
 
 def test_princess_speech_defaults_and_help_lines():
-    """❄️🌹 새 말풍선 키마다 기본 짧은 영어 대사 (ui/main.js EXTRA_SPEECH — 코어 Speech와 같은 이름), 도움말에 두 공주 한 줄씩 (해요체)."""
+    """❄️ 새 말풍선 키마다 기본 짧은 영어 대사 (ui/main.js EXTRA_SPEECH — 코어 Speech와 같은 이름), 도움말에 얼음공주 한 줄 (해요체). 🌹 빨간머리공주는 빠짐."""
     enum = BRAIN[BRAIN.index("pub enum Speech {") :]
     enum = enum[: enum.index("\n}")]
     extra = MAIN[MAIN.index("const EXTRA_SPEECH = {") :]
     extra = extra[: extra.index("\n};")]
-    for v, key in (("Frosty", "frosty"), ("HugTime", "hug_time")):
+    for v, key in (("Frosty", "frosty"),):
         assert re.search(rf"^\s{{4}}{v},", enum, re.M), v
         assert re.search(rf"\b{key}: \[\"", extra), key
-    assert 'iceprincess: ["' in MAIN and 'redprincess: ["' in MAIN
+    assert 'iceprincess: ["' in MAIN and "redprincess" not in MAIN and "hug_time" not in MAIN
     help_html = (UI / "help.html").read_text(encoding="utf-8")
     ice = next(li for li in help_html.split("<li>") if li.startswith("❄️ 얼음공주"))
     assert all(w in ice for w in ("티아라", "지팡이", "눈꽃", "얼음", "빙수")) and ice.rstrip().endswith("요.</li>")
-    red = next(li for li in help_html.split("<li>") if li.startswith("🌹 빨간머리공주"))
-    assert all(w in red for w in ("곱슬", "주근깨", "하트", "폴짝", "막대사탕")) and red.rstrip().endswith("요.</li>")
+    assert "빨간머리공주" not in help_html
 
 
 def test_rascal_speech_defaults_and_help_line():

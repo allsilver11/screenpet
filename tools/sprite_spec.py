@@ -260,11 +260,9 @@ SPEECH = {
                "heads_up": ["heads up!", "hehe!", "special delivery!"], "hehe": ["hehe!", "hehehe!", "gotcha!"], "bonk": ["bonk!", "boop!"],
                "catch_me": ["catch me!", "can't catch me!", "nyah nyah!"],
                "oops": ["oops!", "hehe!", "whoopsie!"], "gotcha": ["gotcha!", "net time!"], "kick": ["hiya!", "kick!", "oopsie!"], **_CARE_SPEECH},
-    # ❄️ 얼음공주: 지팡이 frosty (코어 Speech::Frosty) · 🌹 빨간머리공주: 달려가 안기 hug_time (Speech::HugTime) — 짧은 영어만
+    # ❄️ 얼음공주: 지팡이 frosty (코어 Speech::Frosty) — 짧은 영어만
     "iceprincess": {"chatter": ["Snowflakes!", "So sparkly~", "Brr, cozy!", "Ice and nice!"], "tickle": ["Hee hee!", "That tickles!"],
                     "grumpy": ["Hmph. Chilly."], "frosty": ["Snowflakes!", "Sparkle~", "Chill out!", "Frosty!"], **_CARE_SPEECH},
-    "redprincess": {"chatter": ["Hiya!", "Best day ever!", "Let's play!", "La la la~"], "tickle": ["Ha ha ha!", "Stop, hee!"],
-                    "grumpy": ["Aw, no fair!"], "hug_time": ["Hug time!", "Friend!", "Squeeze!", "Got you!"], **_CARE_SPEECH},
     "dementor": {"chatter": ["hhhhh...", "...", "hhhh"], "tickle": ["hhh?"], "grumpy": ["HHHH!"], "repelled": ["hsss!", "HHH!"],
                  **_CARE_SPEECH},
     **{pid: dict(_DINO_SPEECH) for pid in ("dino_yellow", "dino_green")},
@@ -274,7 +272,7 @@ DEFAULT_SPEECH = {"chatter": ["♪"], "tickle": ["hehe!"], "grumpy": ["hmph!"], 
 # 성격 (pet.json personality) — 없는 동물은 적지 않는다
 PERSONALITY = {"cat": "aloof", "squirrel": "playful", "pumpkin": "playful",
                "penguin": "playful", "heumul": "playful", "spider": "playful", "bat": "playful", "super": "playful", "musoe": "playful", "harry": "playful", "hermione": "friendly",
-               "voldemort": "playful", "hagrid": "friendly", "rascal": "playful", "iceprincess": "friendly", "redprincess": "playful",
+               "voldemort": "playful", "hagrid": "friendly", "rascal": "playful", "iceprincess": "friendly",
                "rudolph": "friendly", "santa": "friendly", "snowman": "playful",
                "dino_yellow": "playful", "dino_green": "friendly"}
 
@@ -282,14 +280,14 @@ PERSONALITY = {"cat": "aloof", "squirrel": "playful", "pumpkin": "playful",
 LOCOMOTION = {"dementor": "fly"}
 
 # 사는 집 그림 (pet.json house) — 보통 집은 적지 않는다. 앱 ui/house/<house>_<stage>.png
-HOUSE = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "icecastle", "rascal": "xmas", "iceprincess": "icecastle", "redprincess": "icecastle",
+HOUSE = {"pumpkin": "haunted", "rudolph": "xmas", "santa": "xmas", "snowman": "icecastle", "rascal": "xmas", "iceprincess": "icecastle",
          # 🏰 호그와트 성 (해리·헤르미온느·해그리드) · 🏚️ 쓰러져 가는 나무집 (볼드모트) · 🪨 돌 동굴 (디멘터)
-         # ⚡ 충전 스테이션 (무쇠인간) · 🖤 검은 모던 하우스 (박쥐인간) · 🧊 이글루 (펭귄) · 💡 네온 집 (흐물이) · 🕸️ 거미줄 해먹 (거미인간) · ❄️ 얼음성 (눈사람·얼음공주·빨간머리공주)
+         # ⚡ 충전 스테이션 (무쇠인간) · 🖤 검은 모던 하우스 (박쥐인간) · 🧊 이글루 (펭귄) · 💡 네온 집 (흐물이) · 🕸️ 거미줄 해먹 (거미인간) · ❄️ 얼음성 (눈사람·얼음공주)
          "harry": "castle", "hermione": "castle", "hagrid": "castle", "voldemort": "shack", "dementor": "cave",
          "musoe": "charger", "bat": "modern", "penguin": "igloo", "heumul": "neon", "spider": "hammock"}
 
 # 걷기·달리기 토막 중 깡총거리는 몫 (pet.json hop_share) — 걷는 동물 중 토끼 절반, 호박은 늘 통통 (폴짝 동물은 locomotion hop이라 늘 폴짝)
-HOP_SHARE = {"rabbit": 0.5, "squirrel": 0.35, "pumpkin": 1.0, "rudolph": 0.3, "snowman": 0.5, "heumul": 0.5, "redprincess": 0.35}  # 🌹 통통 튀며 걷는 공주
+HOP_SHARE = {"rabbit": 0.5, "squirrel": 0.35, "pumpkin": 1.0, "rudolph": 0.3, "snowman": 0.5, "heumul": 0.5}
 
 # roll을 돌리지 않는 동물 (pet.json roll에 spin 없음) — 산타는 구르는 대신 썰매를 타고, 눈사람은 배로 미끄러지고, 펭귄은 배로 쭉 미끄러진다
 NO_SPIN = {"santa", "snowman", "penguin"}
@@ -377,10 +375,6 @@ PRANKSTER = {"rascal"}
 # (pet.json frost_wand — 코어 brain_iceprincess.rs, 그림 cast)
 FROST_WAND = {"iceprincess"}
 
-# 🌹 빨간머리공주: 같은 바닥의 펫에게 다다다 달려가 🤗 꼭 안음 (💕 하트) — 해그리드 일과는 따로
-# (pet.json hugger — 코어 brain_redprincess.rs, 그림 hug)
-HUGGER = {"redprincess"}
-
 # 🎨 몸 색을 고를 수 있는 동물 (pet.json tint + ink_<stage>.png 잉크 자리 — 앱이 그 자리만 고른 색으로 덮는다, ui/main.js)
 TINTABLE = {"heumul"}
 
@@ -408,7 +402,6 @@ FAVORITE_FOOD = {
     "hagrid": {"emoji": "🍉", "name": "수박"},
     "rascal": {"emoji": "🍕", "name": "피자"},
     "iceprincess": {"emoji": "🍧", "name": "빙수"},
-    "redprincess": {"emoji": "🍭", "name": "막대사탕"},
 }
 
 

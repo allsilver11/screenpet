@@ -15,7 +15,7 @@ const daysEl = document.getElementById("days");
 let all = [];
 
 // 종류 이모지와 한글 이름 (모르는 것은 그대로)
-const PET_NAME = { cat: "🐱 고양이", rabbit: "🐰 토끼", penguin: "🐧 펭귄", squirrel: "🐿️ 다람쥐", heumul: "🤸 흐물이", spider: "🕷️ 거미인간", bat: "🦇 박쥐인간", super: "🦸 슈퍼인간", musoe: "🛡️ 무쇠인간", rascal: "😜 말썽이", iceprincess: "❄️ 얼음공주", redprincess: "🌹 빨간머리공주", harry: "🧙 해리포터", hermione: "📚 헤르미온느", voldemort: "🐍 볼드모트", dementor: "👻 디멘터", hagrid: "🧔 해그리드", pumpkin: "🎃 호박", santa: "🎅 산타", rudolph: "🦌 루돌프", snowman: "⛄ 눈사람", dino_green: "🦖 초록 공룡", dino_yellow: "🦕 노란 공룡", other: "❔ 기타" };
+const PET_NAME = { cat: "🐱 고양이", rabbit: "🐰 토끼", penguin: "🐧 펭귄", squirrel: "🐿️ 다람쥐", heumul: "🤸 흐물이", spider: "🕷️ 거미인간", bat: "🦇 박쥐인간", super: "🦸 슈퍼인간", musoe: "🛡️ 무쇠인간", rascal: "😜 말썽이", iceprincess: "❄️ 얼음공주", harry: "🧙 해리포터", hermione: "📚 헤르미온느", voldemort: "🐍 볼드모트", dementor: "👻 디멘터", hagrid: "🧔 해그리드", pumpkin: "🎃 호박", santa: "🎅 산타", rudolph: "🦌 루돌프", snowman: "⛄ 눈사람", dino_green: "🦖 초록 공룡", dino_yellow: "🦕 노란 공룡", other: "❔ 기타" };
 
 // 클래스와 글자를 넣은 요소를 만듦
 function el(tag, cls, text) {

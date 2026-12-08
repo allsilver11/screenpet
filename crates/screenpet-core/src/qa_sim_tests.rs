@@ -224,10 +224,9 @@ fn fx_allowed(fx: &MagicFx, c: &PetConfig) -> bool {
         // 😜 폭탄·펑은 말썽이만, 💢 화난 표시는 당한 펫 누구나
         MagicFx::Bomb { .. } | MagicFx::Boom { .. } | MagicFx::Pebble { .. } | MagicFx::Crack { .. } | MagicFx::Net { .. } | MagicFx::Letters { .. } => c.prankster,
         MagicFx::Anger { .. } => true,
-        // ❄️ 눈꽃은 얼음공주만, 🧊 얼음 상자는 얼은 펫 누구나 · 💕 하트는 빨간머리공주만
+        // ❄️ 눈꽃은 얼음공주만, 🧊 얼음 상자는 얼은 펫 누구나
         MagicFx::Flurry { .. } => c.frost_wand,
         MagicFx::IceCube { .. } => true,
-        MagicFx::Hearts { .. } => c.hugger,
     }
 }
 

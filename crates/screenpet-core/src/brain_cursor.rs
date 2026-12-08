@@ -250,9 +250,8 @@ impl CursorStyle {
             "hagrid" => CursorStyle { gait: Anim::Sidecar, speed: 2.6, arrive: Some((Anim::Pat, 0.8)), chatty: true, ..b },
             // 😜 말썽이는 살금살금 다가와 커서를 콕
             "rascal" => CursorStyle { gait: Anim::Sneak, speed: 1.3, arrive: Some((Anim::Poke, 0.5)), chatty: true, ..b },
-            // ❄️ 얼음공주는 사뿐사뿐 걸어와 지팡이를 휙 · 🌹 빨간머리공주는 다다다 달려와 꼭 안음
+            // ❄️ 얼음공주는 사뿐사뿐 걸어와 지팡이를 휙
             "iceprincess" => CursorStyle { speed: 1.1, arrive: Some((Anim::Cast, 0.6)), chatty: true, ..b },
-            "redprincess" => CursorStyle { gait: Anim::Run, speed: 2.4, arrive: Some((Anim::Hug, 1.0)), chatty: true, ..b },
             _ => return None,
         })
     }

@@ -587,3 +587,23 @@ fn greet_tag_and_high_five_happen_more_often_than_before() {
     assert_eq!(crate::play::HIGH_FIVE_CHANCE, 0.35);
     assert_eq!(crate::play::HIGH_FIVE_COOLDOWN, (60.0, 150.0));
 }
+
+/// 🪟 놀이 중 밟고 있던 창이 모니터 끝 너머로 끌려가 발밑이 화면 밖이 되면 그 자리에 서 있지 않고 떨어짐
+/// (QA 시뮬: 말썽이가 창에 실려 화면 오른쪽 밖에 선 채 2초 넘게 남던 버그)
+#[test]
+fn a_romping_pet_carried_past_the_screen_edge_on_a_window_falls_instead_of_standing_there() {
+    let wa = vec![Rect::new(0.0, 0.0, 1920.0, GROUND)];
+    let w = World::new(vec![crate::geom::WindowInfo { id: 1, rect: Rect::new(900.0, 600.0, 1700.0, 900.0) }], wa.clone(), 128.0);
+    let mut p = Pet::new(cfg(), 1600.0, 600.0, 3);
+    let (ax, ay) = w.anchor(Owner::Window(1)).unwrap();
+    p.body.x = 1600.0;
+    p.body.y = ay;
+    p.standing = Some(Standing { owner: Owner::Window(1), rel_x: 1600.0 - ax });
+    p.start_romp(crate::brain::romp_moves::Pose::default());
+    p.update(DT, &w);
+    assert!(p.in_romp() && p.standing.is_some(), "{:?}", p.state);
+    // 창을 오른쪽으로 400 끌어감 — 펫 자리 (2000)는 화면 (1920) 밖, 창의 보이는 조각은 1300…1920
+    let moved = World::new(vec![crate::geom::WindowInfo { id: 1, rect: Rect::new(1300.0, 600.0, 2100.0, 900.0) }], wa, 128.0);
+    p.update(DT, &moved);
+    assert!(!p.in_romp() && p.standing.is_none(), "falls off: {:?} at {:.0}", p.state, p.body.x);
+}

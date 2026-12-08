@@ -292,8 +292,9 @@ enum SideDef {
 pub const RENAMED_PETS: [(&str, &str); 1] = [("beaver", "bear")];
 /// 더 이상 없는 동물 (없어진 id, 대신 고르는 동물) — 고른 동물이면 바꾸고, 키운 기록은 대신 고르는 동물에게 넘김.
 /// v0.5.5 곰·꿀벌·강아지 → 고양이, v0.7.0 기린 → 노란 공룡 · 레서판다 → 다람쥐 · 유령 → 호박 (같은 으스스한 집),
-/// v0.7.1 오리 → 노란 공룡 · 개구리 → 다람쥐 · 보라 공룡 → 초록 공룡 · 페르시안 → 고양이, 새는 (0.7.0엔 오리로 갔지만) 오리와 같이 노란 공룡으로
-pub const RETIRED_PETS: [(&str, &str); 11] = [
+/// v0.7.1 오리 → 노란 공룡 · 개구리 → 다람쥐 · 보라 공룡 → 초록 공룡 · 페르시안 → 고양이, 새는 (0.7.0엔 오리로 갔지만) 오리와 같이 노란 공룡으로,
+/// 0.7.9 뒤 빨간머리공주 → 얼음공주 (같은 얼음성)
+pub const RETIRED_PETS: [(&str, &str); 12] = [
     ("bear", "cat"),
     ("bee", "cat"),
     ("dog", "cat"),
@@ -305,6 +306,7 @@ pub const RETIRED_PETS: [(&str, &str); 11] = [
     ("frog", "squirrel"),
     ("dino_purple", "dino_green"),
     ("persian", "cat"),
+    ("redprincess", "iceprincess"),
 ];
 
 /// 없어진 동물이면 대신 고를 비슷한 동물 (RETIRED_PETS), 아직 있는 동물이면 None
@@ -1085,7 +1087,9 @@ mod tests {
             assert_eq!(replacement_species(gone), Some("cat"), "{gone}");
         }
         assert_eq!(replacement_species("ghost"), Some("pumpkin"));
-        for kept in ["cat", "dino_green", "dino_yellow", "squirrel", "spider", "pumpkin", "unknown", ""] {
+        // 🌹 빨간머리공주는 0.7.9 뒤에 빠짐 — 같은 얼음성의 얼음공주로
+        assert_eq!(replacement_species("redprincess"), Some("iceprincess"));
+        for kept in ["cat", "dino_green", "dino_yellow", "squirrel", "spider", "pumpkin", "iceprincess", "unknown", ""] {
             assert_eq!(replacement_species(kept), None, "{kept}");
         }
     }
@@ -1103,6 +1107,7 @@ mod tests {
             ("frog", "squirrel"),
             ("dino_purple", "dino_green"),
             ("persian", "cat"),
+            ("redprincess", "iceprincess"),
         ] {
             let mut c = cfg_with(gone, &[(gone, grown.clone())]);
             c.retire_pets();

@@ -28,7 +28,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sprite_spec import (ANIMS, FAVORITE_FOOD, FRAME, HOP_SHARE, HOUSE, LOCOMOTION, NO_SPIN, OPTIONAL_ANIMS, PERSONALITY, ROLL_CENTER, ROLL_RADIUS, SNOW_CLOUD, GLASSES_FLASH, SPEECH, STAGE_SCALE,  # noqa: E402
                          STAGES, TIMID, ENERGETIC, RIGGING, JUGGLER, PRANKS, TASKBAR_PLAY, TINTABLE, KNOCKER, STASHER, WEB_SLINGER, BIKE_RIDER, SUPER_FLIER,
-                         BROOM_RIDER, SPELLS, SEEKER, BOOKWORM, BAG_CLEANER, DARK_LORD, DEMENTOR, PATRONUS, GAMEKEEPER, PORTKEY, PRANKSTER, FROST_WAND, HUGGER, frame_px, manifest)
+                         BROOM_RIDER, SPELLS, SEEKER, BOOKWORM, BAG_CLEANER, DARK_LORD, DEMENTOR, PATRONUS, GAMEKEEPER, PORTKEY, PRANKSTER, FROST_WAND, frame_px, manifest)
 
 # =====================================================================
 # 1. 엔진
@@ -1825,8 +1825,6 @@ def species_fields(pid, m):
         m["portkey"] = True
     if pid in FROST_WAND:
         m["frost_wand"] = True
-    if pid in HUGGER:
-        m["hugger"] = True
     if pid in PRANKSTER:
         m["prankster"] = True
     return m
@@ -2016,7 +2014,6 @@ import draw_hagrid  # noqa: E402,F401  (해그리드)
 import draw_musoe  # noqa: E402,F401  (무쇠인간)
 import draw_rascal  # noqa: E402,F401  (말썽이)
 import draw_iceprincess  # noqa: E402,F401  (얼음공주)
-import draw_redprincess  # noqa: E402,F401  (빨간머리공주)
 
 if __name__ == "__main__":
     main()

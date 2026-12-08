@@ -169,7 +169,8 @@ impl Pet {
             self.end_romp();
             return;
         }
-        if !self.follow_anchor(world) {
+        // 창에 실려 발밑 조각 밖 (화면 끝 너머로 끌려간 창 등)으로 나가면 쉬던 동물처럼 떨어짐 — 놀이 중 화면 밖에 선 채 남던 버그
+        if !self.follow_anchor(world) || self.standing.is_some_and(|st| world.piece_at(st.owner, self.body.x).is_none()) {
             self.romp = Pose::default();
             self.start_fall();
             return;

@@ -493,9 +493,8 @@ impl Pet {
         self.hagrid_fx(out);
         // 💣💥 말썽이의 폭탄·펑 · 💢 당한 펫의 화난 표시 (brain_rascal.rs)
         self.rascal_fx(out);
-        // 🌨️🧊 얼음공주 눈꽃·얼음 상자 (brain_iceprincess.rs) · 💕 빨간머리공주 하트 (brain_redprincess.rs)
+        // 🌨️🧊 얼음공주 눈꽃·얼음 상자 (brain_iceprincess.rs)
         self.ice_fx(out);
-        self.hug_fx(out);
         // 🔥 해그리드가 피운 모닥불 (social_campfire.rs가 몸짓 Pose.fire로 줌)
         if let Some((x, level)) = self.romp.fire.filter(|_| self.in_romp()) {
             out.push(MagicFx::Campfire { x, y: self.body.y, size: wz::CAMPFIRE_SIZE * self.cfg.size, level });

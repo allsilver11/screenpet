@@ -106,7 +106,6 @@ crates/
 | `brain_hagrid.rs` | 🧔 해그리드: 🏍️ 사이드카 오토바이 (붕 날기, 작은 펫 태우기)·🤗 안아 들기·🖐️ 쓰담·🥚 용알 → 🐉 아기 용·🪨 락 케이크 (숫자도 이 파일 — 🐉 용 타기는 `brain_broom.rs`가 `mount_anim`으로) |
 | `brain_rascal.rs` | 😜 말썽이: 💣 만화 폭탄 (포물선 → 심지 지지직 → 펑, 둘레의 펫이 휙 날아가 💫 어질어질 → 💢 째려봄, 바닥 물건도 휙 — ObjectPlay::Blast)·👊 등 뒤로 살금살금 콕 찌르고 도망 (찔린 펫은 💢 쫓다가 포기). 당한 펫 State::Peeved는 누구나. 숫자도 이 파일 (sync_rascal은 sync_lifts가 부름) |
 | `brain_iceprincess.rs` | ❄️ 얼음공주: 얼음 지팡이 휙 (cast 그림) → 곁의 펫 둘레에 🌨️ 눈꽃 회오리 (MagicFx::Flurry, 혼자면 자기 둘레) · 가끔 🧊 얼음 상자에 잠깐 꽁꽁 (State::Frozen — 누구나, MagicFx::IceCube) → "brr!". 숫자도 이 파일 (sync_ice는 sync_lifts가 부름) |
-| `brain_redprincess.rs` | 🌹 빨간머리공주: 같은 바닥의 펫에게 "Hug time!" 다다다 달려가 🤗 꼭 안음 (hug 그림, 💕 MagicFx::Hearts) — 안긴 펫은 State::Hugged (누구나, heart 그림). 통통 걸음은 pet.json hop_share. sync_hugs는 sync_lifts가 부름 |
 | `brain_rascal_pranks.rs` | 😜 말썽이 장난 더: 💥 새총 화면 금 (7초, 화면에 3개까지, 빗자루·문지르기로 닦임)·🦶 지나가는 펫 발 걸기 (꽈당 → 💢 쫓아옴)·🥅 모인 펫들에게 그물 (State::Stuck Net — 집어 올리면 빠져나옴)·🔤 창 옆면을 차서 만들어 낸 글자 와르르 (창 사각형만 봄, 그림일 뿐) |
 | `pacing.rs` | 게임 루프 박자 |
 | `test_util.rs` | 시험 공용 도우미 (시험 빌드만) |
@@ -179,7 +178,7 @@ ui/
 | `sheet_<stage>.png` ×5 | `baby`, `kinder`, `child`, `teenager`, `adult`. 프레임 128×128, 한 행 = 한 동작 (`docs/sprites.md`) |
 | `ink_<stage>.png` ×5 | 🎨 몸 색을 바꿀 수 있는 동물(흐물이)만: 잉크 자리 마스크 |
 
-23종: bat (박쥐인간), cat, dementor (디멘터), dino_green/yellow, hagrid (해그리드), harry (해리포터), heumul, hermione (헤르미온느), iceprincess (얼음공주), musoe (무쇠인간), penguin, pumpkin, rabbit, rascal (말썽이), redprincess (빨간머리공주), rudolph, santa, snowman, spider (거미인간), squirrel, super (슈퍼인간), voldemort (볼드모트). (새·기린·레서판다·유령은 v0.7.0, 오리·개구리·보라 공룡·페르시안은 v0.7.1에서 빠짐 — 저장된 펫은 `config::replacement_species`로 새·기린·오리 → 노란 공룡, 레서판다·개구리 → 다람쥐, 유령 → 호박, 보라 공룡 → 초록 공룡, 페르시안 → 고양이가 됨. 🦆 오리 기차도 오리와 함께 빠졌고, 폴짝 이동(`locomotion: hop`)은 일반 기능으로 남음. 🎁 선물·🟦 픽셀 스타일도 v0.7.0에서 빠짐 — 옛 설정의 `gifts`·`style`은 읽을 때 조용히 버려짐)
+22종: bat (박쥐인간), cat, dementor (디멘터), dino_green/yellow, hagrid (해그리드), harry (해리포터), heumul, hermione (헤르미온느), iceprincess (얼음공주), musoe (무쇠인간), penguin, pumpkin, rabbit, rascal (말썽이), rudolph, santa, snowman, spider (거미인간), squirrel, super (슈퍼인간), voldemort (볼드모트). (새·기린·레서판다·유령은 v0.7.0, 오리·개구리·보라 공룡·페르시안은 v0.7.1에서 빠짐 — 저장된 펫은 `config::replacement_species`로 새·기린·오리 → 노란 공룡, 레서판다·개구리 → 다람쥐, 유령 → 호박, 보라 공룡 → 초록 공룡, 페르시안 → 고양이가 됨. 빨간머리공주는 0.7.9 뒤에 빠져 얼음공주가 됨. 🦆 오리 기차도 오리와 함께 빠졌고, 폴짝 이동(`locomotion: hop`)은 일반 기능으로 남음. 🎁 선물·🟦 픽셀 스타일도 v0.7.0에서 빠짐 — 옛 설정의 `gifts`·`style`은 읽을 때 조용히 버려짐)
 
 ---
 
@@ -211,7 +210,7 @@ ui/
 | 종류 | 파일 |
 |---|---|
 | 그림 엔진 | `draw_pets.py` (공통 엔진 + 고양이·토끼, 맨 끝에서 종별 모듈 등록), `sprite_spec.py` |
-| 종별 그림 | `draw_{bat,christmas,dementor,dino,hagrid,halloween,harry,hermione,heumul,iceprincess,musoe,penguin,rascal,redprincess,snowman,spider,squirrel,super,voldemort}.py` (+ 마법사 공통 몸 `draw_wizard.py`) |
+| 종별 그림 | `draw_{bat,christmas,dementor,dino,hagrid,halloween,harry,hermione,heumul,iceprincess,musoe,penguin,rascal,snowman,spider,squirrel,super,voldemort}.py` (+ 마법사 공통 몸 `draw_wizard.py`) |
 | 세계 그림 | `draw_{house,objects,props,sleigh,vehicles}.py`, `make_icon.py` |
 | 미리보기 | `preview_nightcap.py`, `preview_scarf.py` |
 | 배포 | `pack_webp.py`, `requirements-pack.txt` |
