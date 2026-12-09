@@ -206,3 +206,35 @@ async function copyText(text) {
     return ok;
   }
 }
+
+// 🖱️ 칸의 불투명한 테두리 (펫 창이 몸 그림 밖 클릭을 뒤 화면으로 통과시키게 — main.js syncHitBox, 백엔드 hit_box)
+// data = 칸 하나의 RGBA (size × size). 알파가 거의 없는 점은 뺌. 그린 게 없으면 null. x1·y1은 끝(미포함)
+function opaqueBox(data, size) {
+  let x0 = size, y0 = size, x1 = -1, y1 = -1;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (data[(y * size + x) * 4 + 3] > 32) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  return x1 < 0 ? null : { x0, y0, x1: x1 + 1, y1: y1 + 1 };
+}
+
+// 칸 테두리(시트 px)를 화면의 펫 네모(pet = getBoundingClientRect) 위로 옮기고 pad만큼 넓힘. flip이면 좌우 반전.
+// box가 없으면(그림을 못 읽음) 펫 네모 전체
+function hitRect(pet, box, size, flip, pad) {
+  const k = pet.width / size;
+  const b = box ?? { x0: 0, y0: 0, x1: size, y1: size };
+  const x0 = flip ? size - b.x1 : b.x0;
+  return {
+    x: Math.round(pet.left + x0 * k - pad),
+    y: Math.round(pet.top + b.y0 * k - pad),
+    w: Math.round((b.x1 - b.x0) * k + 2 * pad),
+    h: Math.round((b.y1 - b.y0) * k + 2 * pad),
+  };
+}
+// 🖱️ 끝

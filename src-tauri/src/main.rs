@@ -106,6 +106,15 @@ fn pointer_down(window: WebviewWindow, state: State<AppState>) {
     }
 }
 
+/// 🖱️ 펫 창의 클릭 받는 곳 (창 안 CSS px = 논리 px): 게임 루프가 커서가 그 밖이면 창을 클릭 통과로 둠
+#[tauri::command]
+fn hit_box(window: WebviewWindow, state: State<AppState>, x: f64, y: f64, w: f64, h: f64) {
+    let label = window.label().to_string();
+    if is_pet_window(&label) && [x, y, w, h].iter().all(|v| v.is_finite()) && w > 0.0 && h > 0.0 {
+        state.send(Input::HitBox { label, rect: screenpet_core::geom::Rect::new(x, y, x + w, y + h) });
+    }
+}
+
 /// 펫 창이 편지 말풍선을 펼침(open) / 접음 — 게임 루프가 창을 위로 키우거나 줄임
 /// (손님이 들고 온 편지 / 돌아온 내 동물이 들고 온 답장)
 #[tauri::command]
@@ -381,6 +390,7 @@ fn main() {
             objects::postit_submit,
             objects::postit_close,
             note_space,
+            hit_box,
             pages::page_ready
         ])
         .build(tauri::generate_context!())

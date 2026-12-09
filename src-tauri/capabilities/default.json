@@ -15,7 +15,7 @@
     {
       "identifier": "pet-windows",
       "windows": ["pet", "pet-*", "guest-*"],
-      "permissions": ["allow-pointer-down", "allow-note-space", "allow-show-menu", "allow-slot-info", "allow-feed"]
+      "permissions": ["allow-pointer-down", "allow-note-space", "allow-hit-box", "allow-show-menu", "allow-slot-info", "allow-feed"]
     },
     {
       "identifier": "house-window",

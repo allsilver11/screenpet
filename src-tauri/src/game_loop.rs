@@ -149,6 +149,8 @@ pub enum Input {
     FeedGuest { label: String },
     /// 손님 창(label)이 편지 쪽지를 펼침 / 접음 — 그동안 창이 위로 큼
     NoteSpace { label: String, open: bool },
+    /// 🖱️ 펫 창(label)의 클릭 받는 곳 (창 안 논리 px) — 그 밖은 뒤 화면으로 통과
+    HitBox { label: String, rect: screenpet_core::geom::Rect },
     /// 친구 네트워크 (네트워크 이벤트, 트레이 `친구랑 놀기`, 짝맞추기 창)
     Net(NetInput),
     /// 물건 (메뉴·누르기·포스트잇)
@@ -1450,6 +1452,11 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
                         network.send_guest_home(&mut slots[i]);
                     }
                 }
+                Input::HitBox { label, rect } => {
+                    if let Some(i) = slots::find(&slots, &label) {
+                        slots[i].set_hit(rect);
+                    }
+                }
                 Input::NoteSpace { label, open } => {
                     // 손님이 들고 온 편지, 또는 돌아온 내 동물이 들고 온 답장
                     if let Some(i) = slots::find(&slots, &label) {
@@ -2431,10 +2438,12 @@ fn run(app: AppHandle, rx: Receiver<Input>, entry: PetEntry, config: Config, sav
         let hidden = crate::windows_hidden(&app);
         // 🛷 루돌프와 산타가 만나면 썰매로 한 바퀴 (탄 동안 둘의 창은 치워 둠)
         sleigh.tick(&app, dt, &mut slots, hidden || dodge.is_open());
+        let mouse_down = source.left_button_down();
         for s in &mut slots {
             if sleigh.is_riding(&s.label) {
                 continue;
             }
+            s.set_cursor((cx, cy), mouse_down);
             s.place(hidden);
             if let Some(render) = s.take_render(&app) {
                 let _ = app.emit_to(s.label.as_str(), "pet-render", render);

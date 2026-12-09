@@ -119,6 +119,7 @@ fn main() {
         "postit_submit",
         "postit_close",
         "note_space",
+        "hit_box",
         "page_ready",
     ])))
     .expect("tauri build failed");

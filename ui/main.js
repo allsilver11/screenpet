@@ -33,6 +33,7 @@ async function loadPet() {
   if (seq !== loadSeq) return; // 그 사이 다른 동물/단계로 바뀜
   sheetImg = img;
   headCache.clear();
+  bodyBoxCache.clear();
   headgearAt = null;
   const side = 128 * stage.scale;
   petEl.style.width = side + "px";
@@ -449,8 +450,50 @@ function draw(now) {
     // 기울기는 반전보다 바깥 (화면 기준 — 탈것 창과 같은 방향으로 돎)
     if (lean) parts.unshift(`rotate(${lean.toFixed(2)}deg)`);
     writePet("transform", parts.length ? parts.join(" ") : "none");
+    syncHitBox(spec.row, f);
   }
   requestAnimationFrame(draw);
+}
+
+// 🖱️ 칸마다 불투명한 테두리 (시트 px, 못 읽으면 null) — 칸이 바뀌면 다시 읽음
+const bodyBoxCache = new Map();
+function bodyBox(row, f) {
+  const key = `${row}:${f}`;
+  if (bodyBoxCache.has(key)) return bodyBoxCache.get(key);
+  const size = manifest.frame_size;
+  let box = null;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(sheetImg, f * size, row * size, size, size, 0, 0, size, size);
+    box = opaqueBox(ctx.getImageData(0, 0, size, size).data, size);
+  } catch {
+    // 시트를 읽지 못하면 펫 네모 전체 (hitRect)
+  }
+  bodyBoxCache.set(key, box);
+  return box;
+}
+
+// 🖱️ 클릭 받는 곳 (창 안 CSS px)을 백엔드에 알림 — 그 밖을 누르면 뒤 화면으로 통과 (바뀔 때만).
+// 몸 그림 둘레 + 보이는 친구 코드 띠 (누르면 복사)
+const HIT_PAD = 4;
+let lastHit = "";
+function syncHitBox(row, f) {
+  if (!sheetImg) return;
+  const r = hitRect(petEl.getBoundingClientRect(), bodyBox(row, f), manifest.frame_size, !!render.flip, HIT_PAD);
+  if (!codetagEl.hidden) {
+    const c = codetagEl.getBoundingClientRect();
+    const x = Math.min(r.x, Math.floor(c.left)), y = Math.min(r.y, Math.floor(c.top));
+    r.w = Math.max(r.x + r.w, Math.ceil(c.right)) - x;
+    r.h = Math.max(r.y + r.h, Math.ceil(c.bottom)) - y;
+    r.x = x;
+    r.y = y;
+  }
+  const key = `${r.x},${r.y},${r.w},${r.h}`;
+  if (key === lastHit) return;
+  lastHit = key;
+  invoke("hit_box", r);
 }
 
 // 할로윈·크리스마스 동물의 짧은 효과 (CSS 애니메이션 한 번, style.css .flare-*/.nose-* — 끝나면 클래스를 뗌):

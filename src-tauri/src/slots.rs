@@ -221,8 +221,14 @@ pub struct Slot {
     /// 빛나는 동안 창 아래를 늘렸음 / 언제까지
     glow_open: bool,
     glow_until: Option<std::time::Instant>,
-    /// 커서에 매달리느라 창이 마우스를 통과시키고 있음 (그동안 클릭은 사용자 것)
+    /// 창이 마우스를 통과시키고 있음 (커서에 매달림, 또는 커서가 몸 그림 밖 — 그동안 클릭은 뒤 화면 것)
     click_through: bool,
+    /// 🖱️ 클릭 받는 곳 (창 안 논리 px, 웹뷰 hit_box) — 모르면 창 전체
+    hit: Option<screenpet_core::geom::Rect>,
+    /// 🖱️ 이번 틱의 커서 (물리 px)
+    cursor: (f64, f64),
+    /// 🖱️ 이번 틱에 왼쪽 버튼이 눌려 있음
+    mouse_down: bool,
     /// 크기 조절 창의 펫 크기 배율
     size: f64,
     /// 🎨 몸 색 (내 동물은 설정, 손님은 주인이 보낸 것)
@@ -260,6 +266,9 @@ impl Slot {
             glow_open: false,
             glow_until: None,
             click_through: false,
+            hit: None,
+            cursor: (f64::NAN, f64::NAN),
+            mouse_down: false,
             size,
             tint: BodyTint::Default,
             track: OwnTrack::default(),
@@ -440,12 +449,32 @@ impl Slot {
 
     /// 커서로 뛰어오르고 매달리고 떨어지는 동안 창이 마우스를 통과시킴 — 몸이 커서 끝 바로 아래라 창이 커서를 덮음 (코어 hang_spot).
     /// place에서 창을 옮기기 전에 불러 첫 틱부터 클릭을 뺏지 않음. 바뀔 때만 OS에 알림
+    /// 🖱️ 몸 그림 밖(웹뷰가 알린 hit 밖)에 커서가 있으면 뒤 화면을 누를 수 있게 통과시킴 — 들고 있거나 편지를 펼친 동안은 아님.
+    /// 버튼을 누른 채로는 바꾸지 않음 (뒤 앱에서 끌던 것을 뺏거나, 잡으려던 누름을 놓치지 않게)
     fn sync_click_through(&mut self) {
-        let through = self.pet.cursor_through();
+        let off_body = !self.pet.is_held() && !self.note_open && {
+            let (x, y) = self.window_target();
+            screenpet_core::geom::passes_click(self.cursor, (x as f64, y as f64), self.dpi, self.hit)
+        };
+        if off_body != self.click_through && self.mouse_down && !self.pet.cursor_through() && !self.pet.is_held() {
+            return;
+        }
+        let through = self.pet.cursor_through() || off_body;
         if through != self.click_through {
             self.click_through = through;
             crate::overlay::set_click_through(&self.window, through);
         }
+    }
+
+    /// 🖱️ 웹뷰가 알린 클릭 받는 곳 (창 안 논리 px)
+    pub fn set_hit(&mut self, rect: screenpet_core::geom::Rect) {
+        self.hit = Some(rect);
+    }
+
+    /// 🖱️ 이번 틱의 커서 자리 (물리 px)와 왼쪽 버튼 — place의 클릭 통과가 봄
+    pub fn set_cursor(&mut self, cursor: (f64, f64), mouse_down: bool) {
+        self.cursor = cursor;
+        self.mouse_down = mouse_down;
     }
 
     /// 편지 말풍선이 펼쳐져 있음 (창이 넓어져 커서 장난은 쉼)
