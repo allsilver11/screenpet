@@ -2714,10 +2714,10 @@ impl Network {
         }
     }
 
-    /// 짝맞추기 창을 숨김
+    /// 짝맞추기 창을 숨김 — 받은 신청은 show_quietly로 띄우므로 hide_quietly로 숨김 (tao hide()는 그 창을 못 숨김)
     fn hide_pair(app: &AppHandle) {
         if let Some(w) = app.get_webview_window(PAIR_LABEL) {
-            let _ = w.hide();
+            crate::overlay::hide_quietly(&w);
         }
     }
 

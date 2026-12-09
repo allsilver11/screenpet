@@ -128,3 +128,13 @@ def test_a_minimized_pet_window_counts_as_hidden_and_is_shown_again():
     body = win[win.index("pub fn is_window_shown("):]
     body = body[: body.index("\n}\n")]
     assert "IsIconic" in body
+
+
+def test_the_pair_window_hides_quietly_after_making_friends():
+    """받은 친구 신청은 짝맞추기 창을 show_quietly로 띄움 → tao hide()로는 안 숨겨져서 "친구가 되었어요!" 뒤에도
+    창이 남던 버그 (v0.7.10). 짝맞추기 창은 hide_quietly로 숨김 (내가 시작한 신청으로 보통 보인 창도 똑같이 숨겨짐)."""
+    src = _text("network.rs")
+    body = src[src.index("fn hide_pair("):]
+    body = body[: body.index("\n    }\n")]
+    assert "w.hide()" not in body
+    assert "crate::overlay::hide_quietly(&w)" in body
